@@ -1,0 +1,209 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>VaniRead — Oral Reading Fluency &amp; ElevenLabs Echo Coach</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Newsreader:opsz,wght@6..72,500;6..72,600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <span class="brand-mark">V</span>
+        <div>
+          <div class="brand-title">VaniRead</div>
+          <div class="brand-sub">Closed-Loop Oral Reading Fluency &amp; Echo Coach · Team Zero</div>
+        </div>
+      </div>
+      <div class="status-pills">
+        <span class="pill pill-neutral" id="domainPill">Education · Hack for Good</span>
+        <span class="pill pill-accent" id="healthPill">Checking server…</span>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="hero-strip">
+      <p>
+        <strong>How the loop works:</strong> ElevenLabs Scribe STT captures exact <code>word timestamps</code>
+        (<code>keyterms=None</code> to preserve miscues) → deterministic Needleman–Wunsch alignment computes
+        <code>WCPM</code> &amp; punctuation-aware hesitations → ElevenLabs TTS speaks targeted
+        <strong>Echo-Reading</strong> scaffolding aloud for the missed phrases only.
+      </p>
+    </section>
+
+    <div class="workspace-grid">
+      <!-- Left Column: Passage & Audio Input -->
+      <section class="card input-card">
+        <div class="card-header">
+          <h2>1. Reading Passage &amp; Audio Input</h2>
+          <div class="mode-tabs" role="tablist">
+            <button type="button" class="tab-btn active" id="tabCurated">Curated Tiers</button>
+            <button type="button" class="tab-btn" id="tabCustom">Custom Teacher Text</button>
+          </div>
+        </div>
+
+        <div id="curatedBox">
+          <label class="field-label" for="passageSelect">Foundational Reading Passage (English)</label>
+          <select id="passageSelect" class="select-input"></select>
+          <div id="passageDisplay" class="passage-box"></div>
+        </div>
+
+        <div id="customBox" class="hidden">
+          <label class="field-label" for="customTitle">Passage Title</label>
+          <input id="customTitle" class="text-input" type="text" value="Custom Classroom Passage" />
+          <label class="field-label" for="customText" style="margin-top: 10px;">Paste Any Textbook Paragraph (NCERT / SCERT / Teacher Input)</label>
+          <textarea id="customText" class="textarea-input" rows="5" placeholder="Paste or type at least 5 words for the learner to read aloud..."></textarea>
+        </div>
+
+        <div class="divider"></div>
+
+        <h3>Live Capture or Upload</h3>
+        <div class="capture-row">
+          <button type="button" id="micBtn" class="btn btn-primary">
+            <span id="micDot" class="mic-dot"></span>
+            <span id="micLabel">Record Reading (Mic)</span>
+          </button>
+          <span id="micTimer" class="mono muted-text">00:00</span>
+
+          <label class="btn btn-secondary file-btn">
+            Upload Audio (.wav/.mp3/.webm)
+            <input type="file" id="audioUpload" accept="audio/*" hidden />
+          </label>
+        </div>
+        <div id="evalStatus" class="status-banner hidden"></div>
+
+        <div class="divider"></div>
+
+        <div class="samples-header">
+          <h3>Labelled Demo Samples <span class="badge-zero-cost">0 Live Credits</span></h3>
+          <span class="muted-small">Pre-captured real ElevenLabs outputs</span>
+        </div>
+        <div id="samplesList" class="samples-list">
+          <div class="muted-small">Loading cached samples…</div>
+        </div>
+      </section>
+
+      <!-- Right Column: Diagnostic Report & ElevenLabs Coach -->
+      <section class="card report-card">
+        <div class="card-header">
+          <h2>2. Fluency Diagnostics &amp; Echo Coach</h2>
+          <span id="sttModelBadge" class="mono badge-model">Awaiting audio</span>
+        </div>
+
+        <div id="emptyReport" class="empty-state">
+          <div class="empty-title">Select a cached sample, upload a clip, or record live</div>
+          <p class="muted-text">
+            Every run executes pure Python sequence alignment over ElevenLabs word timestamps—zero LLM guesswork in your WCPM or error counts.
+          </p>
+        </div>
+
+        <div id="reportBody" class="hidden">
+          <div id="insufficientBanner" class="alert-banner hidden"></div>
+
+          <div class="kpi-grid">
+            <div class="kpi-box">
+              <div class="kpi-label">WCPM</div>
+              <div class="kpi-val" id="kpiWcpm">—</div>
+              <div class="kpi-sub" id="kpiFluentWcpm">Fluent: —</div>
+            </div>
+            <div class="kpi-box">
+              <div class="kpi-label">Accuracy</div>
+              <div class="kpi-val" id="kpiAccuracy">—</div>
+              <div class="kpi-sub" id="kpiWordsCorrect">— / — words</div>
+            </div>
+            <div class="kpi-box">
+              <div class="kpi-label">Miscues</div>
+              <div class="kpi-val" id="kpiMiscues">—</div>
+              <div class="kpi-sub" id="kpiMiscueSplit">Sub: — · Omit: —</div>
+            </div>
+            <div class="kpi-box">
+              <div class="kpi-label">Hesitations</div>
+              <div class="kpi-val" id="kpiHesitations">—</div>
+              <div class="kpi-sub" id="kpiDuration">Active: —s</div>
+            </div>
+          </div>
+
+          <div class="legend-row">
+            <span class="leg-item"><i class="swatch sw-fluent"></i>Fluent</span>
+            <span class="leg-item"><i class="swatch sw-hes"></i>Hesitated (pause ≥ threshold)</span>
+            <span class="leg-item"><i class="swatch sw-sub"></i>Substituted</span>
+            <span class="leg-item"><i class="swatch sw-omit"></i>Omitted</span>
+            <span id="repeatChip" class="mono badge-repeat hidden">Self-repeats: 0</span>
+          </div>
+
+          <div id="alignedWordsBox" class="aligned-words-box"></div>
+
+          <!-- ElevenLabs Targeted Echo-Reading Coach -->
+          <div class="coach-panel">
+            <div class="coach-top">
+              <div>
+                <div class="coach-kicker">ElevenLabs Targeted Echo-Reading Coach</div>
+                <div class="muted-small" id="coachMeta">Synthesizes missed &amp; hesitated phrases at learner-friendly pace</div>
+              </div>
+              <div class="coach-controls">
+                <label class="speed-wrap mono">
+                  <span>Speed</span>
+                  <select id="coachSpeed" class="mini-select">
+                    <option value="0.80">0.80×</option>
+                    <option value="0.88" selected>0.88×</option>
+                    <option value="0.95">0.95×</option>
+                  </select>
+                </label>
+                <button type="button" id="playCoachBtn" class="btn btn-primary btn-sm">Generate &amp; Play Coach</button>
+              </div>
+            </div>
+            <p id="coachScriptText" class="coach-script"></p>
+            <audio id="coachPlayer" controls class="audio-player hidden"></audio>
+          </div>
+
+          <!-- Collapsible ElevenLabs Scribe Word-Timestamp Telemetry -->
+          <details class="telemetry-details">
+            <summary>
+              <span>ElevenLabs Scribe Word-Timestamp Telemetry</span>
+              <span class="mono muted-small" id="telemetrySummary">keyterms=None (anti-bias)</span>
+            </summary>
+            <div class="telemetry-table-wrap">
+              <table class="telemetry-table">
+                <thead>
+                  <tr>
+                    <th>#</th>
+                    <th>Expected</th>
+                    <th>Spoken (Scribe)</th>
+                    <th>Start → End (s)</th>
+                    <th>Gap / Thresh (s)</th>
+                    <th>Status</th>
+                  </tr>
+                </thead>
+                <tbody id="telemetryBody"></tbody>
+              </table>
+            </div>
+          </details>
+        </div>
+      </section>
+    </div>
+
+    <section class="card recall-card" id="recallSection">
+      <div class="recall-inner">
+        <div>
+          <strong>Validation &amp; Measured Scribe Miscue Recall</strong>
+          <div id="recallSummary" class="muted-small">Loading measured validation summary…</div>
+        </div>
+        <div class="mono muted-small">Config thresholds (design params): 1.2s mid · 1.5s clause · 2.2s sentence</div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <p>
+      <strong>Privacy &amp; DPDP Notice:</strong> Audio is processed in memory via ElevenLabs and discarded immediately—no voice recordings are stored on the server. Classroom screening requires teacher supervision and parental consent.
+    </p>
+  </footer>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>

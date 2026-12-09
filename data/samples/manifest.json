@@ -1,0 +1,49 @@
+[
+  {
+    "id": "sim-tier-a-fluent",
+    "label": "Tier A \u2014 Adult-Simulated Fluent Read (Baseline)",
+    "provenance": "Adult-simulated fluent baseline recording (recorded by author).",
+    "passage_id": "g2-market-morning",
+    "scripted_errors": [
+      "None \u2014 clean fluent baseline for WCPM calibration."
+    ],
+    "audio_file": "sim-tier-a-fluent.webm",
+    "stt_json_file": "sim-tier-a-fluent_stt.json",
+    "coach_audio_file": "sim-tier-a-fluent_coach.mp3",
+    "stt_model_used": "scribe_v2",
+    "tts_model_used": "eleven_flash_v2_5"
+  },
+  {
+    "id": "sim-tier-a-hesitant-miscues",
+    "label": "Tier A \u2014 Adult-Simulated Hesitant & Miscue Read",
+    "provenance": "Adult-simulated scripted diagnostic sample (recorded by author).",
+    "passage_id": "g2-market-morning",
+    "scripted_errors": [
+      "Inserted ~2s mid-clause pause before 'carefully'",
+      "Omitted 'three' before 'coins'",
+      "Substituted 'fruits' -> 'flutes'"
+    ],
+    "audio_file": "sim-tier-a-hesitant-miscues.webm",
+    "stt_json_file": "sim-tier-a-hesitant-miscues_stt.json",
+    "coach_audio_file": "sim-tier-a-hesitant-miscues_coach.mp3",
+    "stt_model_used": "scribe_v2",
+    "tts_model_used": "eleven_flash_v2_5"
+  },
+  {
+    "id": "sim-tier-b-miscues-repeat",
+    "label": "Tier B \u2014 Adult-Simulated Repetition, Substitution & Pause",
+    "provenance": "Adult-simulated scripted diagnostic sample (recorded by author).",
+    "passage_id": "g3-banyan-river",
+    "scripted_errors": [
+      "Self-repeated 'quiet quiet' (should not lower words correct)",
+      "Substituted 'banyan' -> 'banana'",
+      "Omitted 'cool' before 'shade'",
+      "Inserted ~2s mid-clause pause before 'monsoon'"
+    ],
+    "audio_file": "sim-tier-b-miscues-repeat.webm",
+    "stt_json_file": "sim-tier-b-miscues-repeat_stt.json",
+    "coach_audio_file": "sim-tier-b-miscues-repeat_coach.mp3",
+    "stt_model_used": "scribe_v2",
+    "tts_model_used": "eleven_flash_v2_5"
+  }
+]

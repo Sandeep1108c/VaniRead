@@ -1,0 +1,163 @@
+{
+  "clips_evaluated": 6,
+  "miscue_tp": 5,
+  "miscue_fp": 5,
+  "miscue_fn": 1,
+  "miscue_recall": 0.8333,
+  "miscue_precision": 0.5,
+  "pause_tp": 1,
+  "pause_fp": 1,
+  "pause_fn": 2,
+  "pause_recall": 0.3333,
+  "clips": [
+    {
+      "id": "sim-tier-a-fluent",
+      "passage_id": "g2-market-morning",
+      "stt_model_used": "scribe_v2",
+      "wcpm": 142.6,
+      "accuracy_pct": 100.0,
+      "expected_miscues": [],
+      "detected_miscues": [],
+      "expected_hesitations": [],
+      "detected_hesitations": [],
+      "guardrail_only": false
+    },
+    {
+      "id": "sim-tier-a-hesitant-miscues",
+      "passage_id": "g2-market-morning",
+      "stt_model_used": "scribe_v2",
+      "wcpm": 107.9,
+      "accuracy_pct": 95.7,
+      "expected_miscues": [
+        "fruits",
+        "three"
+      ],
+      "detected_miscues": [
+        "carefully",
+        "three"
+      ],
+      "expected_hesitations": [
+        "carefully"
+      ],
+      "detected_hesitations": [],
+      "guardrail_only": false
+    },
+    {
+      "id": "sim-tier-b-miscues-repeat",
+      "passage_id": "g3-banyan-river",
+      "stt_model_used": "scribe_v2",
+      "wcpm": 106.3,
+      "accuracy_pct": 92.0,
+      "expected_miscues": [
+        "banyan",
+        "cool"
+      ],
+      "detected_miscues": [
+        "along",
+        "banyan",
+        "cool",
+        "monsoon"
+      ],
+      "expected_hesitations": [
+        "monsoon"
+      ],
+      "detected_hesitations": [],
+      "guardrail_only": false
+    },
+    {
+      "id": "sim-tier-c-vocab-errors",
+      "passage_id": "g4-library-lantern",
+      "stt_model_used": "scribe_v2",
+      "wcpm": 110.1,
+      "accuracy_pct": 96.0,
+      "expected_miscues": [
+        "forty",
+        "worn"
+      ],
+      "detected_miscues": [
+        "forty",
+        "worn"
+      ],
+      "expected_hesitations": [
+        "adventure"
+      ],
+      "detected_hesitations": [
+        "adventure"
+      ],
+      "guardrail_only": false
+    },
+    {
+      "id": "sim-tier-b-sentence-pause",
+      "passage_id": "g3-banyan-river",
+      "stt_model_used": "scribe_v2",
+      "wcpm": 120.8,
+      "accuracy_pct": 96.0,
+      "expected_miscues": [],
+      "detected_miscues": [
+        "along",
+        "sudden"
+      ],
+      "expected_hesitations": [],
+      "detected_hesitations": [
+        "every"
+      ],
+      "guardrail_only": false
+    },
+    {
+      "id": "sim-tier-a-insufficient",
+      "passage_id": "g2-market-morning",
+      "stt_model_used": "scribe_v2",
+      "wcpm": 20.0,
+      "accuracy_pct": 2.1,
+      "expected_miscues": [],
+      "detected_miscues": [
+        "a",
+        "all",
+        "and",
+        "at",
+        "basket",
+        "beside",
+        "bright",
+        "brown",
+        "carefully",
+        "coins",
+        "corner",
+        "counted",
+        "down",
+        "farmer",
+        "fresh",
+        "fruits",
+        "her",
+        "home",
+        "in",
+        "lane",
+        "mangoes",
+        "morning",
+        "narrow",
+        "picked",
+        "puppy",
+        "she",
+        "shone",
+        "small",
+        "smiled",
+        "stall",
+        "sun",
+        "sweet",
+        "the",
+        "three",
+        "trotted",
+        "two",
+        "walked",
+        "way",
+        "with",
+        "yellow"
+      ],
+      "expected_hesitations": [],
+      "detected_hesitations": [],
+      "guardrail_only": true,
+      "insufficient_sample": true
+    }
+  ],
+  "full_passage_clips_evaluated": 5,
+  "guardrail_clips_evaluated": 1
+}

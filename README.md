@@ -1,0 +1,100 @@
+# VaniRead — Closed-Loop Oral Reading Fluency & ElevenLabs Echo-Reading Coach
+
+Built by **Team Zero** for **Hack for Good: Open Innovation Hackathon (`VYUH 11.0`, IBS Hyderabad)** — **Education** domain, featuring **ElevenLabs** as the core voice input & remediation engine.
+
+---
+
+## What It Does
+
+Manual 1-on-1 Oral Reading Fluency (`WCPM`) checks require a teacher with a stopwatch and fail to scale across classrooms, while silent reading apps cannot model natural pacing aloud for learners who struggle to decode words.
+
+`VaniRead` closes that loop in three steps:
+1. **Listen (`ElevenLabs Speech-to-Text`):** Captures spoken reading audio (`scribe_v2` with automatic fallback to `scribe_v1`) with **word-level timestamps** and `keyterms=None` by default so the ASR does not auto-correct learner miscues into expected words.
+2. **Diagnose (`Deterministic Python Needleman–Wunsch Aligner`):** Aligns expected passage words (curated tiers or custom teacher-pasted curriculum paragraphs) against timestamped spoken tokens with zero LLM involvement in scoring. Computes:
+   - Silence-trimmed active duration (`max(last_word.end - first_word.start, 3.0s)`) & `WCPM` / `Fluent WCPM`
+   - Exact `OMITTED`, `SUBSTITUTED` (similarity-weighted edit penalties), `HESITATED`, and `SELF_REPEAT` flags
+   - **Punctuation-aware pause thresholds** (configurable design parameters: `1.2s` mid-clause, `1.5s` comma/semicolon, `2.2s` sentence boundary `.?!`)
+   - `< 5` word `INSUFFICIENT_SAMPLE` guard
+3. **Remediate (`ElevenLabs Text-to-Speech`):** Synthesizes targeted **Echo-Reading Coach** audio (`eleven_flash_v2_5`, fallback `eleven_multilingual_v2`) isolating only the learner's missed or hesitated phrases at a calm learner-friendly pace (`0.80× – 0.95×`).
+
+---
+
+## Core ElevenLabs Features Used
+
+- **ElevenLabs Speech-to-Text (`/v1/speech-to-text`):** Uses `scribe_v2` (with `scribe_v1` fallback), `timestamps_granularity="word"`, `tag_audio_events=true`, and strict `keyterms=None` anti-bias default. Raw word-level timing telemetry is inspectable directly in the UI's collapsible **ElevenLabs Scribe Word-Timestamp Telemetry** drawer.
+- **ElevenLabs Text-to-Speech (`/v1/text-to-speech/{voice_id}`):** Uses `eleven_flash_v2_5` (with `eleven_multilingual_v2` fallback) to deliver spoken Echo-Reading drills over targeted miscue/hesitation phrases.
+- **Quota Resilience:** Cached demo samples replay pre-captured real ElevenLabs Scribe JSON + Echo-Coach MP3s at zero API credit cost, while live mic/upload endpoints enforce configurable per-IP and daily caps.
+
+---
+
+## How to Run Locally
+
+```bash
+# 1. Clone and install
+pip install -r requirements.txt
+
+# 2. Configure your ElevenLabs API key locally (optional for running pytest or cached samples)
+cp .env.example .env
+# Edit .env and set ELEVENLABS_API_KEY=<your-key>
+
+# 3. Start the FastAPI + editorial Web UI server
+uvicorn app.main:app --host 0.0.0.0 --port 8000
+```
+
+Open `http://127.0.0.1:8000` in your browser.
+
+> **Deployment Note:** Free-tier cloud hosts (e.g., Render.com) may take `20–50s` to wake from cold start on the first request. Live microphone recording in browsers requires HTTPS (provided automatically on Render) or `localhost`.
+
+---
+
+## How to Run Automated Tests
+
+`pytest` runs completely offline with deterministic fixtures and `httpx.MockTransport` mocks—no ElevenLabs API key required:
+
+```bash
+pytest -v
+```
+
+Test coverage in `tests/`:
+- `tests/test_aligner.py` — Needleman–Wunsch alignment, omissions, phonetic substitutions, self-repetitions, silence-trimmed `WCPM`, `<5` word guard, punctuation-aware pause thresholds, smart-quote/hyphen normalization, coach script generation, and Scribe spacing filtering.
+- `tests/test_api_and_elevenlabs.py` — Verifies `keyterms=None` default, `scribe_v2 -> scribe_v1` fallback, `eleven_flash_v2_5 -> eleven_multilingual_v2` fallback, `QuotaGuard` rate/daily limits, FastAPI contract routes (`/`, `/api/health`, `/api/passages`, `/api/samples`, `/api/evaluate`, `/api/coach-audio`), and graceful `503` handling when unconfigured.
+- `tests/test_real_scribe_fixtures.py` — Offline regression tests verifying the 3 cached real `scribe_v2` + `eleven_flash_v2_5` captures (`sim-tier-a-fluent`, `sim-tier-a-hesitant-miscues`, `sim-tier-b-miscues-repeat`), audio/coach streaming endpoints, and `validation/asr_miscue_recall_report.json`.
+
+Latest offline test run (`validation/pytest_log.txt`): **`26 passed`** in under 1 second.
+
+---
+
+## Measured ElevenLabs `scribe_v2` Evaluation (`6` Self-Recorded Clips)
+
+> **Provenance Notice:** All 6 clips are **adult-simulated scripted diagnostic recordings** recorded by the author (never misrepresented as child speech). Every clip was transcribed live via **ElevenLabs `scribe_v2`** (`keyterms=None`) and scored deterministically by `vaniread/aligner.py`, with Echo-Reading coach tracks generated via **ElevenLabs `eleven_flash_v2_5`**.
+
+| Clip ID | Passage | Observed WCPM | Accuracy | Notable Real Scribe Diagnostic Behavior |
+| :--- | :--- | :---: | :---: | :--- |
+| `sim-tier-a-fluent` | Tier A (47w) | `142.6` | `100.0%` | Zero false positives across all 47 words. |
+| `sim-tier-a-hesitant-miscues` | Tier A (47w) | `107.9` | `95.7%` | Caught `three` omitted & `ca-carefully` stutter; Scribe LM prior auto-corrected `"flutes" -> "fruits"` (reported honestly). |
+| `sim-tier-b-miscues-repeat` | Tier B (50w) | `106.3` | `92.0%` | Caught `banyan -> banana`, `cool` omitted, `quiet, quiet` self-repeat (`self_repeat_count=1`), `mon-monsoon` stutter, and `along -> across`. |
+| `sim-tier-c-vocab-errors` | Tier C (50w) | `110.1` | `96.0%` | Caught `forty` (`fourteen`), `worn` omitted, and `adventure` mid-clause hesitation (`100%` clip recall/precision). |
+| `sim-tier-b-sentence-pause` | Tier B (50w) | `120.8` | `96.0%` | Sentence-end breath control check; caught `along`/`sudden` drift + 1 pause flag on `every`. |
+| `sim-tier-a-insufficient` | Tier A (3w partial) | `20.0` | `2.1%` | **Guardrail triggered (`insufficient_sample=true`)** — prompts learner to read a full sentence. |
+
+**Aggregate Full-Passage Metrics (`5` full clips, `validation/asr_miscue_recall_report.json`):**
+- **Miscue Recall:** **`83.3%`** (`5 / 6` scripted omissions/substitutions caught; `1` auto-corrected by Scribe LM prior)
+- **Miscue Precision:** **`50.0%`** (`5 TP / 10` total flagged — extra flags reflect real syllable stutters `ca-carefully`, `mon-monsoon` and read slips)
+- **Pause Recall:** **`33.3%`** (`1 / 3` silent pauses `>= 1.2s`; on the other 2, syllable stutters split the silence gap below threshold)
+
+---
+
+## Sample Provenance & Privacy (DPDP Act 2023)
+
+- **Sample Provenance:** All bundled demo clips in `data/samples/` are **adult-simulated scripted diagnostic recordings** made by the author with explicitly listed scripted errors.
+- **Privacy & Zero-Storage Policy:** Uploaded and microphone audio is processed purely in memory and discarded immediately after alignment; no student voice recordings are persisted on disk. Classroom screening is intended for teacher operation with parental consent under India's DPDP Act 2023.
+
+---
+
+## Team, Repository & AI Tools Disclosure
+
+- **Team:** **Zero** (`Tutika Sandeep`, Solo — `sandeep110809@gmail.com`)
+- **GitHub Public Repo:** https://github.com/Sandeep1108c/VaniRead
+- **LinkedIn:** https://www.linkedin.com/in/tutika-sandeep
+- **AI Tools Used in Product:** ElevenLabs Speech-to-Text (`scribe_v2` / `scribe_v1`) and ElevenLabs Text-to-Speech (`eleven_flash_v2_5` / `eleven_multilingual_v2`). Deterministic scoring uses pure Python dynamic programming (`vaniread/aligner.py`)—no LLM is used for grading.
+- **AI Tools Used During Building:** Google Antigravity coding agent (planning, implementation, adversarial design audit, and test authoring).
