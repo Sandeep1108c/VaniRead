@@ -23,6 +23,7 @@ from vaniread.schemas import CoachAudioRequest, EvaluationResult, Passage, Sampl
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 load_dotenv(BASE_DIR / ".env")
+load_dotenv(Path("/etc/secrets/.env"))
 
 STATIC_DIR = Path(__file__).resolve().parent / "static"
 MAX_UPLOAD_BYTES = 12 * 1024 * 1024  # 12 MB safety ceiling

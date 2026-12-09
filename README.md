@@ -2,6 +2,8 @@
 
 Built by **Team Zero** for **Hack for Good: Open Innovation Hackathon (`VYUH 11.0`, IBS Hyderabad)** — **Education** domain, featuring **ElevenLabs** as the core voice input & remediation engine.
 
+> **Live Prototype URL:** https://vaniread.onrender.com *(Free-tier Docker deploy; pre-cached real ElevenLabs demo samples work with zero latency or API setup, and first cold boot takes ~30–40s.)*
+
 ---
 
 ## What It Does
@@ -94,6 +96,7 @@ Latest offline test run (`validation/pytest_log.txt`): **`26 passed`** in under 
 ## Team, Repository & AI Tools Disclosure
 
 - **Team:** **Zero** (`Tutika Sandeep`, Solo — `sandeep110809@gmail.com`)
+- **Live Prototype URL:** https://vaniread.onrender.com
 - **GitHub Public Repo:** https://github.com/Sandeep1108c/VaniRead
 - **LinkedIn:** https://www.linkedin.com/in/tutika-sandeep
 - **AI Tools Used in Product:** ElevenLabs Speech-to-Text (`scribe_v2` / `scribe_v1`) and ElevenLabs Text-to-Speech (`eleven_flash_v2_5` / `eleven_multilingual_v2`). Deterministic scoring uses pure Python dynamic programming (`vaniread/aligner.py`)—no LLM is used for grading.

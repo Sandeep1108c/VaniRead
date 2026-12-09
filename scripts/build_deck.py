@@ -143,7 +143,7 @@ def build_deck() -> None:
 
     _draw_card(c, 64, 58, W - 128, 108, fill=colors.HexColor("#292524"), border=colors.HexColor("#44403C"))
     meta = [
-        ("Team Zero (Solo):", "Tutika Sandeep  |  github.com/Sandeep1108c/VaniRead"),
+        ("Team Zero (Solo):", "Tutika Sandeep  |  github.com/Sandeep1108c/VaniRead  |  vaniread.onrender.com"),
         ("Core AI Voice Partner:", "ElevenLabs Scribe v2 (STT word timestamps) + ElevenLabs Flash v2.5 (Echo Coach TTS)"),
         ("Validation Snapshot:", "26/26 offline pytest assertions passing  |  6 live self-recorded clips benchmarked"),
     ]
@@ -459,7 +459,7 @@ def build_deck() -> None:
     c.drawString(54, 182, "Project Links & Verification (Team Zero)")
     links = [
         ("Public GitHub Repo:", "https://github.com/Sandeep1108c/VaniRead  (run locally: uvicorn app.main:app | pytest -v)"),
-        ("Working Prototype:", "FastAPI + Render Docker container ready (cached demo samples work with 0 external keys)"),
+        ("Working Prototype:", "https://vaniread.onrender.com  (Docker Free tier; cached demos work with 0 external keys)"),
         ("Author & LinkedIn:", "Tutika Sandeep  |  linkedin.com/in/tutika-sandeep"),
     ]
     ly = 152
