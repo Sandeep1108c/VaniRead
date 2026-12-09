@@ -1,3 +1,5 @@
+const TRICKY_STORAGE_KEY = "vaniread_tricky_words_v1";
+
 const state = {
   languages: [],
   passages: [],
@@ -6,10 +8,15 @@ const state = {
   mode: "curated", // "curated" | "custom"
   currentResult: null,
   activeSampleId: null,
+  activeAudioUrl: null,
   mediaRecorder: null,
   recordingChunks: [],
   recordingInterval: null,
   recordingStartMs: 0,
+  retryRecorder: null,
+  retryChunks: [],
+  retryInterval: null,
+  retryStartMs: 0,
 };
 
 const els = {
@@ -36,6 +43,10 @@ const els = {
   audioUpload: document.getElementById("audioUpload"),
   evalStatus: document.getElementById("evalStatus"),
   samplesList: document.getElementById("samplesList"),
+  practiceWordsTags: document.getElementById("practiceWordsTags"),
+  practiceBankActions: document.getElementById("practiceBankActions"),
+  drillSavedWordsBtn: document.getElementById("drillSavedWordsBtn"),
+  clearSavedWordsBtn: document.getElementById("clearSavedWordsBtn"),
   sttModelBadge: document.getElementById("sttModelBadge"),
   emptyReport: document.getElementById("emptyReport"),
   reportBody: document.getElementById("reportBody"),
@@ -48,6 +59,9 @@ const els = {
   kpiMiscueSplit: document.getElementById("kpiMiscueSplit"),
   kpiHesitations: document.getElementById("kpiHesitations"),
   kpiDuration: document.getElementById("kpiDuration"),
+  mistakeBreakdown: document.getElementById("mistakeBreakdown"),
+  waveformCanvas: document.getElementById("waveformCanvas"),
+  waveformSummary: document.getElementById("waveformSummary"),
   repeatChip: document.getElementById("repeatChip"),
   alignedWordsBox: document.getElementById("alignedWordsBox"),
   coachMeta: document.getElementById("coachMeta"),
@@ -55,23 +69,76 @@ const els = {
   playCoachBtn: document.getElementById("playCoachBtn"),
   coachScriptText: document.getElementById("coachScriptText"),
   coachPlayer: document.getElementById("coachPlayer"),
+  retryActionRow: document.getElementById("retryActionRow"),
+  retryMicBtn: document.getElementById("retryMicBtn"),
+  retryMicLabel: document.getElementById("retryMicLabel"),
+  retryTimer: document.getElementById("retryTimer"),
+  saveTrickyBtn: document.getElementById("saveTrickyBtn"),
+  retryResultCard: document.getElementById("retryResultCard"),
   telemetryBody: document.getElementById("telemetryBody"),
   recallSummary: document.getElementById("recallSummary"),
 };
 
-function friendlyStatus(status) {
-  switch (status) {
-    case "FLUENT":
-      return "Clear";
-    case "HESITATED":
-      return "Long Pause";
-    case "SUBSTITUTED":
-      return "Wrong Word";
-    case "OMITTED":
-      return "Skipped";
-    default:
-      return status;
+function friendlyStatus(aw) {
+  if (aw.status === "FLUENT") return "Clear";
+  if (aw.status === "HESITATED") return "Long Pause";
+  if (aw.status === "STUTTERED") return "Stuttered";
+  if (aw.status === "OMITTED") return "Skipped";
+  if (aw.status === "SUBSTITUTED") {
+    return aw.error_kind === "close_sound" ? "Close Sound" : "Different Word";
   }
+  return aw.status;
+}
+
+function loadTrickyWords() {
+  try {
+    const raw = localStorage.getItem(TRICKY_STORAGE_KEY);
+    const parsed = raw ? JSON.parse(raw) : [];
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+function saveTrickyWordsList(words) {
+  try {
+    localStorage.setItem(TRICKY_STORAGE_KEY, JSON.stringify(words.slice(0, 24)));
+  } catch {
+    // Ignore storage quota errors in restricted browsing modes
+  }
+}
+
+function addResultTrickyWords(data) {
+  if (!data || !Array.isArray(data.aligned_words)) return;
+  const current = loadTrickyWords();
+  const existingSet = new Set(current.map((x) => `${x.language}:${x.word.toLowerCase()}`));
+  for (const aw of data.aligned_words) {
+    if (["SUBSTITUTED", "OMITTED", "STUTTERED"].includes(aw.status)) {
+      const clean = aw.expected_raw.replace(/^["'“‘]+|["'”’.,?!।]+$/g, "");
+      if (!clean) continue;
+      const key = `${data.language}:${clean.toLowerCase()}`;
+      if (!existingSet.has(key)) {
+        existingSet.add(key);
+        current.unshift({ word: clean, language: data.language || "en", reason: friendlyStatus(aw) });
+      }
+    }
+  }
+  saveTrickyWordsList(current);
+  renderPracticeBank();
+}
+
+function renderPracticeBank() {
+  const words = loadTrickyWords();
+  if (!words.length) {
+    els.practiceWordsTags.innerHTML =
+      `<span class="muted-small">Words you miss or stumble on will show up here for extra practice.</span>`;
+    els.practiceBankActions.classList.add("hidden");
+    return;
+  }
+  els.practiceWordsTags.innerHTML = words
+    .map((item) => `<span class="ptag" title="${escapeHtml(item.reason)}">${escapeHtml(item.word)}</span>`)
+    .join("");
+  els.practiceBankActions.classList.remove("hidden");
 }
 
 function showStatus(msg, isError = false) {
@@ -167,7 +234,117 @@ function getActivePassageTextAndLang() {
   };
 }
 
+async function renderVoiceWaveform(audioSource, data) {
+  const canvas = els.waveformCanvas;
+  if (!canvas || !audioSource) {
+    els.waveformSummary.textContent = "Voice rhythm unavailable for this clip.";
+    return;
+  }
+  const ctx2d = canvas.getContext("2d");
+  const AudioCtx = window.AudioContext || window.webkitAudioContext;
+  if (!AudioCtx || !ctx2d) {
+    els.waveformSummary.textContent = "Browser audio waveform unavailable.";
+    return;
+  }
+
+  els.waveformSummary.textContent = "Reading sound wave…";
+  try {
+    let arrayBuf;
+    if (typeof audioSource === "string") {
+      const resp = await fetch(audioSource);
+      if (!resp.ok) throw new Error("fetch failed");
+      arrayBuf = await resp.arrayBuffer();
+    } else {
+      arrayBuf = await audioSource.arrayBuffer();
+    }
+
+    const audioCtx = new AudioCtx();
+    const audioBuf = await audioCtx.decodeAudioData(arrayBuf);
+    await audioCtx.close().catch(() => {});
+
+    const samples = audioBuf.getChannelData(0);
+    const totalSec = audioBuf.duration || data.active_duration_s || 1.0;
+    const barCount = 128;
+    const step = Math.max(1, Math.floor(samples.length / barCount));
+
+    const energies = [];
+    let peak = 0.001;
+    for (let i = 0; i < barCount; i++) {
+      const start = i * step;
+      const end = Math.min(samples.length, start + step);
+      let sum = 0;
+      for (let j = start; j < end; j++) sum += samples[j] * samples[j];
+      const rms = Math.sqrt(sum / Math.max(1, end - start));
+      energies.push(rms);
+      if (rms > peak) peak = rms;
+    }
+
+    // Detect quiet valleys inside speaking span (>= 0.8s below 10% of peak energy)
+    let quietBarStreak = 0;
+    let quietValleys = 0;
+    const barSec = totalSec / barCount;
+    for (let i = 0; i < barCount; i++) {
+      const normE = energies[i] / peak;
+      if (normE < 0.1) {
+        quietBarStreak += 1;
+      } else {
+        if (quietBarStreak * barSec >= 0.85) quietValleys += 1;
+        quietBarStreak = 0;
+      }
+    }
+
+    const dpr = window.devicePixelRatio || 1;
+    const cssW = canvas.clientWidth || 640;
+    const cssH = 68;
+    canvas.width = cssW * dpr;
+    canvas.height = cssH * dpr;
+    ctx2d.scale(dpr, dpr);
+    ctx2d.clearRect(0, 0, cssW, cssH);
+
+    // Map flagged word windows onto timeline
+    const spans = [];
+    for (const aw of data.aligned_words || []) {
+      if (aw.start_s !== null && aw.end_s !== null) {
+        if (aw.status === "HESITATED" || aw.status === "STUTTERED") {
+          const padStart = aw.status === "HESITATED" && aw.gap_before_s ? aw.start_s - aw.gap_before_s : aw.start_s;
+          spans.push({ start: Math.max(0, padStart), end: aw.end_s, color: "#F59E0B" });
+        } else if (aw.status === "SUBSTITUTED") {
+          spans.push({ start: aw.start_s, end: aw.end_s, color: "#EF4444" });
+        }
+      }
+    }
+
+    const slotW = cssW / barCount;
+    const barW = Math.max(2, slotW - 1.5);
+    const midY = cssH / 2;
+
+    for (let i = 0; i < barCount; i++) {
+      const tMid = ((i + 0.5) / barCount) * totalSec;
+      let fill = "#10B981"; // steady emerald
+      for (const sp of spans) {
+        if (tMid >= sp.start && tMid <= sp.end) {
+          fill = sp.color;
+          break;
+        }
+      }
+      const norm = energies[i] / peak;
+      const barH = Math.max(4, norm * (cssH - 14));
+      const x = i * slotW;
+      const y = midY - barH / 2;
+      ctx2d.fillStyle = fill;
+      ctx2d.beginPath();
+      ctx2d.roundRect(x, y, barW, barH, 2);
+      ctx2d.fill();
+    }
+
+    els.waveformSummary.textContent = `${totalSec.toFixed(1)}s recording · ${quietValleys} quiet gap${quietValleys === 1 ? "" : "s"} detected in audio`;
+  } catch {
+    els.waveformSummary.textContent = "Word timing checked cleanly (waveform preview skipped).";
+  }
+}
+
 async function initApp() {
+  renderPracticeBank();
   try {
     const [healthRes, langRes, passRes, sampRes, recRes] = await Promise.all([
       fetch("/api/health"),
@@ -324,8 +501,13 @@ async function evaluateSample(sample) {
     const data = await res.json();
     if (!res.ok) throw new Error(data.detail || "Could not check clip");
     state.activeSampleId = sample.cached_coach_available ? sample.id : null;
+    state.activeAudioUrl = sample.audio_available ? `/api/samples/${encodeURIComponent(sample.id)}/audio` : null;
     clearStatus();
-    renderEvaluation(data);
+    els.retryResultCard.classList.add("hidden");
+    renderEvaluation(data, false);
+    if (state.activeAudioUrl) {
+      renderVoiceWaveform(state.activeAudioUrl, data);
+    }
   } catch (err) {
     showStatus(err.message, true);
   }
@@ -355,17 +537,24 @@ async function submitAudioBlob(blob, filename) {
     const data = await res.json();
     if (!res.ok) throw new Error(data.detail || `HTTP ${res.status}`);
     state.activeSampleId = null;
+    state.activeAudioUrl = null;
     clearStatus();
-    renderEvaluation(data);
+    els.retryResultCard.classList.add("hidden");
+    renderEvaluation(data, true);
+    renderVoiceWaveform(blob, data);
   } catch (err) {
     showStatus(err.message, true);
   }
 }
 
-function renderEvaluation(data) {
+function renderEvaluation(data, saveTrickyAutomatically = true) {
   state.currentResult = data;
   els.emptyReport.classList.add("hidden");
   els.reportBody.classList.remove("hidden");
+
+  if (saveTrickyAutomatically) {
+    addResultTrickyWords(data);
+  }
 
   const langSpec = state.languages.find((l) => l.code === data.language);
   const langName = langSpec ? langSpec.name : data.language.toUpperCase();
@@ -390,6 +579,21 @@ function renderEvaluation(data) {
   els.kpiHesitations.textContent = `${data.hesitated_count}`;
   els.kpiDuration.textContent = `Time: ${data.active_duration_s}s`;
 
+  const breakdownParts = [];
+  if (data.close_sound_count > 0) breakdownParts.push(`Close sound slip: ${data.close_sound_count}`);
+  if (data.different_word_count > 0) breakdownParts.push(`Different word: ${data.different_word_count}`);
+  if (data.stuttered_count > 0) breakdownParts.push(`Stuttered: ${data.stuttered_count}`);
+  if (data.omitted_count > 0) breakdownParts.push(`Skipped: ${data.omitted_count}`);
+  if (data.hesitated_count > 0) breakdownParts.push(`Long pauses: ${data.hesitated_count}`);
+
+  if (breakdownParts.length) {
+    els.mistakeBreakdown.innerHTML = `<strong>What happened:</strong> ${breakdownParts.join(" · ")}`;
+    els.mistakeBreakdown.classList.remove("hidden");
+  } else {
+    els.mistakeBreakdown.innerHTML = `<strong>What happened:</strong> Clean reading — zero stumbles, mistakes, or long pauses.`;
+    els.mistakeBreakdown.classList.remove("hidden");
+  }
+
   if (data.self_repeat_count > 0) {
     els.repeatChip.textContent = `Repeated words: ${data.self_repeat_count}`;
     els.repeatChip.classList.remove("hidden");
@@ -400,12 +604,19 @@ function renderEvaluation(data) {
   els.alignedWordsBox.innerHTML = "";
   for (const aw of data.aligned_words) {
     const chip = document.createElement("span");
-    chip.className = `wchip ${aw.status}`;
+    let cssClass = aw.status;
+    if (aw.status === "SUBSTITUTED" && aw.error_kind === "close_sound") {
+      cssClass = "CLOSE_SOUND";
+    }
+    chip.className = `wchip ${cssClass}`;
     let extra = "";
     if (aw.status === "HESITATED" && aw.gap_before_s !== null) {
       extra = `<span class="wchip-tag">+${aw.gap_before_s.toFixed(1)}s pause</span>`;
+    } else if (aw.status === "STUTTERED") {
+      extra = `<span class="wchip-tag">stumbled “${escapeHtml(aw.spoken_word || "?")}”</span>`;
     } else if (aw.status === "SUBSTITUTED") {
-      extra = `<span class="wchip-tag">said “${escapeHtml(aw.spoken_word || "?")}”</span>`;
+      const verb = aw.error_kind === "close_sound" ? "close:" : "said";
+      extra = `<span class="wchip-tag">${verb} “${escapeHtml(aw.spoken_word || "?")}”</span>`;
     } else if (aw.self_repeats_before > 0) {
       extra = `<span class="wchip-tag">×${aw.self_repeats_before + 1}</span>`;
     }
@@ -420,6 +631,10 @@ function renderEvaluation(data) {
     ? "Play Practice Coach (Instant)"
     : "Play Practice Coach";
 
+  const hasFlagged = Array.isArray(data.flagged_phrases) && data.flagged_phrases.length > 0;
+  els.retryActionRow.classList.toggle("hidden", !hasFlagged);
+  els.saveTrickyBtn.classList.toggle("hidden", !(hasFlagged && !saveTrickyAutomatically));
+
   els.telemetryBody.innerHTML = data.aligned_words
     .map((aw, idx) => {
       const span = aw.start_s !== null ? `${aw.start_s.toFixed(2)} – ${aw.end_s.toFixed(2)}` : "—";
@@ -430,7 +645,7 @@ function renderEvaluation(data) {
         <td>${escapeHtml(aw.spoken_word || "—")}</td>
         <td>${span}</td>
         <td>${gapStr}</td>
-        <td>${friendlyStatus(aw.status)}</td>
+        <td>${friendlyStatus(aw)}</td>
       </tr>`;
     })
     .join("");
@@ -533,6 +748,80 @@ async function toggleMic() {
   }
 }
 
+async function toggleRetryMic() {
+  if (!state.currentResult || !state.currentResult.flagged_phrases.length) return;
+  if (state.retryRecorder && state.retryRecorder.state === "recording") {
+    state.retryRecorder.stop();
+    return;
+  }
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    showStatus("Microphone requires HTTPS or localhost for live retry.", true);
+    return;
+  }
+
+  const prevAcc = state.currentResult.accuracy_pct;
+  const targetPhrases = state.currentResult.flagged_phrases.join(". ");
+  const targetLang = state.currentResult.language || "en";
+
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    const mime = ["audio/webm;codecs=opus", "audio/webm", "audio/mp4"].find((m) => MediaRecorder.isTypeSupported(m)) || "";
+    const rec = mime ? new MediaRecorder(stream, { mimeType: mime }) : new MediaRecorder(stream);
+    state.retryChunks = [];
+    state.retryRecorder = rec;
+    state.retryStartMs = Date.now();
+
+    rec.ondataavailable = (ev) => {
+      if (ev.data && ev.data.size > 0) state.retryChunks.push(ev.data);
+    };
+
+    rec.onstop = async () => {
+      clearInterval(state.retryInterval);
+      els.retryMicBtn.classList.remove("recording");
+      els.retryMicLabel.textContent = "Try Just These Tricky Parts";
+      els.retryTimer.classList.add("hidden");
+      stream.getTracks().forEach((t) => t.stop());
+
+      const outType = rec.mimeType || "audio/webm";
+      const blob = new Blob(state.retryChunks, { type: outType });
+      const fd = new FormData();
+      fd.append("audio", blob, "retry.webm");
+      fd.append("custom_text", targetPhrases);
+      fd.append("custom_title", "Tricky Parts Retry");
+      fd.append("language", targetLang);
+
+      els.retryResultCard.textContent = "Checking your retry…";
+      els.retryResultCard.className = "retry-card";
+      try {
+        const res = await fetch("/api/evaluate", { method: "POST", body: fd });
+        const retryData = await res.json();
+        if (!res.ok) throw new Error(retryData.detail || "Retry check failed");
+        const improved = retryData.accuracy_pct >= 90;
+        els.retryResultCard.className = `retry-card ${improved ? "" : "needs-more"}`;
+        els.retryResultCard.innerHTML =
+          `<strong>Before vs. After Progress:</strong> Full read <strong>${prevAcc}% right</strong> → ` +
+          `Tricky parts retry <strong>${retryData.accuracy_pct}% right</strong> ` +
+          `(${retryData.words_correct}/${retryData.expected_word_count} words clear). ` +
+          `${improved ? "Nice improvement!" : "Listen to the coach once more and try again."}`;
+      } catch (err) {
+        els.retryResultCard.className = "retry-card needs-more";
+        els.retryResultCard.textContent = err.message;
+      }
+    };
+
+    rec.start();
+    els.retryMicBtn.classList.add("recording");
+    els.retryMicLabel.textContent = "Stop Retry";
+    els.retryTimer.classList.remove("hidden");
+    state.retryInterval = setInterval(() => {
+      const sec = Math.floor((Date.now() - state.retryStartMs) / 1000);
+      els.retryTimer.textContent = `00:${String(sec).padStart(2, "0")}`;
+    }, 250);
+  } catch (err) {
+    showStatus(`Microphone permission error: ${err.message}`, true);
+  }
+}
+
 function escapeHtml(str) {
   return String(str)
     .replace(/&/g, "&amp;")
@@ -546,7 +835,23 @@ els.tabCustom.addEventListener("click", () => setMode("custom"));
 els.passageSelect.addEventListener("change", renderSelectedPassage);
 els.listenNativeBtn.addEventListener("click", playReferenceAudio);
 els.micBtn.addEventListener("click", toggleMic);
+els.retryMicBtn.addEventListener("click", toggleRetryMic);
 els.playCoachBtn.addEventListener("click", playCoachAudio);
+els.saveTrickyBtn.addEventListener("click", () => {
+  if (state.currentResult) addResultTrickyWords(state.currentResult);
+});
+els.drillSavedWordsBtn.addEventListener("click", () => {
+  const words = loadTrickyWords();
+  if (!words.length) return;
+  setMode("custom");
+  els.customLanguage.value = words[0].language || "auto";
+  els.customTitle.value = "My Tricky Words Practice";
+  els.customText.value = words.map((w) => w.word).join(". ") + ".";
+});
+els.clearSavedWordsBtn.addEventListener("click", () => {
+  saveTrickyWordsList([]);
+  renderPracticeBank();
+});
 els.audioUpload.addEventListener("change", (ev) => {
   const file = ev.target.files?.[0];
   if (file) submitAudioBlob(file, file.name);

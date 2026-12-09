@@ -63,9 +63,15 @@ Test coverage in `tests/`:
 - `tests/test_aligner.py` — Needleman–Wunsch alignment, omissions, phonetic substitutions, self-repetitions, silence-trimmed `WCPM`, `<5` word guard, punctuation-aware pause thresholds, smart-quote/hyphen normalization, coach script generation, and Scribe spacing filtering.
 - `tests/test_api_and_elevenlabs.py` — Verifies `keyterms=None` default, `scribe_v2 -> scribe_v1` fallback, `eleven_flash_v2_5 -> eleven_multilingual_v2` fallback, `QuotaGuard` rate/daily limits, FastAPI contract routes (`/`, `/api/health`, `/api/passages`, `/api/samples`, `/api/evaluate`, `/api/coach-audio`), and graceful `503` handling when unconfigured.
 - `tests/test_multilingual.py` — Unicode script normalization across Hindi (Devanagari + `।`), Telugu (matras), Spanish (`¿¡` + accents), French (`«»` + accents), German (`ß` casefold), auto-detect `language_code=None`, and `/api/languages` + `/api/reference-audio` contracts.
+- `tests/test_phonetics_and_stutter.py` — Prefix stutter detector (`ca-carefully`, `mon-monsoon` vs non-stutters like `non-stop`), phonetic-skeleton root-cause classifier (`close_sound` vs `different_word`), Hindi halant/vowel folding, and regression checks over cached real Scribe captures.
 - `tests/test_real_scribe_fixtures.py` — Offline regression tests verifying the 3 cached real `scribe_v2` + `eleven_flash_v2_5` captures (`sim-tier-a-fluent`, `sim-tier-a-hesitant-miscues`, `sim-tier-b-miscues-repeat`), audio/coach streaming endpoints, and `validation/asr_miscue_recall_report.json`.
 
-Latest offline test run (`validation/pytest_log.txt`): **`33 passed`** in under 1 second.
+Latest offline test run (`validation/pytest_log.txt`): **`38 passed`** in under 1 second.
+
+### What Makes VaniRead More Than an API Wrapper
+- **Phonetic Confusion & Stutter Root-Cause Engine (`vaniread/phonetics.py`):** Distinguishes syllable stutters (`ca-carefully`, `mon-monsoon`), close pronunciation slips (`banyan → banana`), unrelated word guesses (`along → across`), and skipped words without calling an LLM.
+- **Browser Acoustic Voice Rhythm Waveform:** Analyzes raw WebAudio energy directly from mic/uploaded/cached audio to visualize loudness bursts and quiet pauses synchronized to every word.
+- **Closed-Loop Retry & Device-Only Tricky Word List:** Learners immediately re-read just their flagged tricky parts (`Before vs. After Progress`) and drill saved tricky words stored solely in `localStorage`.
 
 ---
 

@@ -3,15 +3,23 @@ from __future__ import annotations
 from dataclasses import dataclass
 import re
 from typing import Literal, Optional
-import unicodedata
 
 from vaniread.languages import get_language_spec
+from vaniread.phonetics import (
+    char_similarity,
+    classify_substitution,
+    is_prefix_stutter,
+    levenshtein_distance,
+    normalize_token_letters,
+)
 from vaniread.schemas import (
     AlignedWord,
     AudioEvent,
+    ErrorKind,
     EvaluationResult,
     FluencyConfig,
     InsertedToken,
+    WordStatus,
     WordToken,
 )
 
@@ -40,20 +48,8 @@ _CLAUSE_END_CHARS = (",", ";", ":", "،", "、", "，")
 
 
 def normalize_word(token: str) -> str:
-    """
-    Unicode-aware lexical normalizer across Latin (incl. accents/ß), Devanagari, Telugu,
-    Tamil, Arabic, and digits. Strips punctuation & symbols while keeping base letters + matras.
-    """
-    cleaned = token.strip()
-    for src, dst in _SMART_QUOTES.items():
-        cleaned = cleaned.replace(src, dst)
-    cleaned = unicodedata.normalize("NFC", cleaned).casefold()
-    kept = [
-        ch
-        for ch in cleaned
-        if unicodedata.category(ch)[0] in ("L", "M", "N")
-    ]
-    return "".join(kept)
+    """Unicode-aware lexical normalizer across Latin, Indic, Arabic, and digits."""
+    return normalize_token_letters(token)
 
 
 def _detect_trailing_boundary(raw_token: str) -> BoundaryType:
@@ -93,34 +89,6 @@ def tokenize_expected(text: str) -> list[ExpectedToken]:
     return tokens
 
 
-def levenshtein_distance(a: str, b: str) -> int:
-    """Exact character-level Levenshtein edit distance."""
-    if a == b:
-        return 0
-    if not a:
-        return len(b)
-    if not b:
-        return len(a)
-    prev = list(range(len(b) + 1))
-    for i, ca in enumerate(a, start=1):
-        curr = [i]
-        for j, cb in enumerate(b, start=1):
-            cost = 0 if ca == cb else 1
-            curr.append(min(prev[j] + 1, curr[j - 1] + 1, prev[j - 1] + cost))
-        prev = curr
-    return prev[-1]
-
-
-def char_similarity(a: str, b: str) -> float:
-    """Normalized [0, 1] similarity between two normalized strings."""
-    if not a and not b:
-        return 1.0
-    max_len = max(len(a), len(b))
-    if max_len == 0:
-        return 1.0
-    return 1.0 - (levenshtein_distance(a, b) / max_len)
-
-
 def _is_repeat_like(ins_norm: str, target_norm: str) -> bool:
     """Detect whether an inserted token is a repetition or partial false-start of an adjacent word."""
     if not ins_norm or not target_norm:
@@ -152,7 +120,9 @@ def build_echo_coach_script(
         return ([], spec.insufficient_prompt)
 
     trouble_indices = [
-        aw.index for aw in aligned_words if aw.status in ("SUBSTITUTED", "OMITTED")
+        aw.index
+        for aw in aligned_words
+        if aw.status in ("SUBSTITUTED", "OMITTED", "STUTTERED")
     ]
     hesitated_indices = [aw.index for aw in aligned_words if aw.status == "HESITATED"]
 
@@ -160,7 +130,6 @@ def build_echo_coach_script(
     if not focus_indices:
         return ([], spec.fluent_prompt)
 
-    # Expand up to ±1 context word around top trouble spans and merge overlapping windows (max 4 phrases)
     n = len(expected_tokens)
     spans: list[tuple[int, int]] = []
     for idx in focus_indices:
@@ -208,8 +177,8 @@ def align_reading(
     config: Optional[FluencyConfig] = None,
 ) -> EvaluationResult:
     """
-    Deterministic Unicode Needleman-Wunsch alignment + punctuation-aware hesitation analysis.
-    Zero LLM involvement in scoring.
+    Deterministic Unicode Needleman-Wunsch alignment + phonetic root-cause & stutter
+    classification + punctuation-aware hesitation analysis. Zero LLM involvement in scoring.
     """
     cfg = config or FluencyConfig()
     exp_tokens = tokenize_expected(expected_text)
@@ -223,6 +192,7 @@ def align_reading(
     m = len(cleaned_spoken)
 
     match_score = 2.0
+    stutter_score = 1.5
     gap_penalty = -1.0
 
     dp = [[0.0] * (m + 1) for _ in range(n + 1)]
@@ -238,9 +208,11 @@ def align_reading(
     for i in range(1, n + 1):
         exp_norm = exp_tokens[i - 1].norm
         for j in range(1, m + 1):
-            spk_norm = cleaned_spoken[j - 1][1]
+            spk_wt, spk_norm = cleaned_spoken[j - 1]
             if exp_norm == spk_norm:
                 diag_delta = match_score
+            elif is_prefix_stutter(exp_norm, spk_wt.word):
+                diag_delta = stutter_score
             else:
                 sim = char_similarity(exp_norm, spk_norm)
                 diag_delta = -0.6 - 1.0 * (1.0 - sim)
@@ -294,9 +266,20 @@ def align_reading(
 
             sim = round(char_similarity(exp_tok.norm, spk_norm), 3)
             if exp_tok.norm == spk_norm:
-                status = "HESITATED" if (gap_s is not None and gap_s >= thresh) else "FLUENT"
+                if gap_s is not None and gap_s >= thresh:
+                    status: WordStatus = "HESITATED"
+                    error_kind: ErrorKind = "pause"
+                else:
+                    status = "FLUENT"
+                    error_kind = "none"
+                p_sim = 1.0
+            elif is_prefix_stutter(exp_tok.norm, spk_wt.word):
+                status = "STUTTERED"
+                error_kind = "stutter"
+                p_sim = 1.0
             else:
                 status = "SUBSTITUTED"
+                error_kind, p_sim = classify_substitution(exp_tok.norm, spk_norm, sim)
 
             aligned_map[e_idx] = AlignedWord(
                 index=e_idx,
@@ -304,6 +287,7 @@ def align_reading(
                 expected_norm=exp_tok.norm,
                 boundary_before=boundary_before,
                 status=status,
+                error_kind=error_kind,
                 spoken_word=spk_wt.word,
                 spoken_norm=spk_norm,
                 start_s=round(spk_wt.start, 3),
@@ -311,6 +295,7 @@ def align_reading(
                 gap_before_s=gap_s,
                 pause_threshold_s=thresh,
                 char_similarity=sim,
+                phonetic_similarity=p_sim,
                 self_repeats_before=repeat_counts_before.get(e_idx, 0),
             )
             last_matched_exp_idx = e_idx
@@ -326,8 +311,10 @@ def align_reading(
                 expected_norm=exp_tok.norm,
                 boundary_before=boundary_before,
                 status="OMITTED",
+                error_kind="skipped",
                 pause_threshold_s=thresh,
                 char_similarity=0.0,
+                phonetic_similarity=0.0,
                 self_repeats_before=repeat_counts_before.get(e_idx, 0),
             )
             last_matched_exp_idx = e_idx
@@ -364,9 +351,12 @@ def align_reading(
 
     fluent_count = sum(1 for aw in aligned_words if aw.status == "FLUENT")
     hesitated_count = sum(1 for aw in aligned_words if aw.status == "HESITATED")
+    stuttered_count = sum(1 for aw in aligned_words if aw.status == "STUTTERED")
     substituted_count = sum(1 for aw in aligned_words if aw.status == "SUBSTITUTED")
+    close_sound_count = sum(1 for aw in aligned_words if aw.error_kind == "close_sound")
+    different_word_count = sum(1 for aw in aligned_words if aw.error_kind == "different_word")
     omitted_count = sum(1 for aw in aligned_words if aw.status == "OMITTED")
-    words_correct = fluent_count + hesitated_count
+    words_correct = fluent_count + hesitated_count + stuttered_count
     inserted_count = len(inserted_list)
     self_repeat_count = sum(1 for it in inserted_list if it.is_self_repeat)
 
@@ -415,7 +405,10 @@ def align_reading(
         words_correct=words_correct,
         fluent_count=fluent_count,
         hesitated_count=hesitated_count,
+        stuttered_count=stuttered_count,
         substituted_count=substituted_count,
+        close_sound_count=close_sound_count,
+        different_word_count=different_word_count,
         omitted_count=omitted_count,
         inserted_count=inserted_count,
         self_repeat_count=self_repeat_count,

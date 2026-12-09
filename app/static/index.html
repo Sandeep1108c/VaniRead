@@ -29,7 +29,7 @@
   <main class="container">
     <section class="hero-strip">
       <p>
-        <strong>Practice speaking in any language:</strong> Listen to how a passage should sound, read it aloud, see which words you skipped, mispronounced, or paused on, and practice just the tricky parts with a slow voice coach.
+        <strong>Practice speaking in any language:</strong> Listen to how it should sound, read it aloud, see your voice rhythm and whether mistakes were stumbles, close pronunciation slips, or skipped words—then retry just the tricky parts.
       </p>
     </section>
 
@@ -99,6 +99,23 @@
         <div id="samplesList" class="samples-list">
           <div class="muted-small">Loading example recordings…</div>
         </div>
+
+        <div class="divider"></div>
+
+        <!-- Saved Personal Practice List (Browser LocalStorage Only) -->
+        <div class="practice-bank" id="practiceBankBox">
+          <div class="samples-header">
+            <h3>Words to Practice Again</h3>
+            <span class="muted-small">Saved only on your device</span>
+          </div>
+          <div id="practiceWordsTags" class="practice-tags">
+            <span class="muted-small">Words you miss or stumble on will show up here for extra practice.</span>
+          </div>
+          <div id="practiceBankActions" class="sample-actions hidden">
+            <button type="button" id="drillSavedWordsBtn" class="btn btn-primary btn-sm">Practice These Words</button>
+            <button type="button" id="clearSavedWordsBtn" class="btn btn-secondary btn-sm">Clear List</button>
+          </div>
+        </div>
       </section>
 
       <!-- Right Column: Speech Feedback & Practice Coach -->
@@ -111,7 +128,7 @@
         <div id="emptyReport" class="empty-state">
           <div class="empty-title">Pick a language, listen first, or try a demo clip</div>
           <p class="muted-text">
-            We compare your spoken words one-by-one against the text so you get honest feedback on skipped words, mispronounced words, and long pauses.
+            We check your spoken audio and every word against the text so you see whether mistakes were stumbles, close sound slips, wrong words, or long pauses.
           </p>
         </div>
 
@@ -141,22 +158,40 @@
             </div>
           </div>
 
+          <div id="mistakeBreakdown" class="breakdown-strip hidden"></div>
+
+          <!-- Voice Rhythm Waveform Canvas -->
+          <div id="waveformPanel" class="waveform-panel">
+            <div class="waveform-top">
+              <span class="waveform-title">Your Voice Rhythm</span>
+              <span class="muted-small" id="waveformSummary">Analyzing loudness &amp; pauses…</span>
+            </div>
+            <canvas id="waveformCanvas" width="640" height="72"></canvas>
+            <div class="waveform-legend">
+              <span><i class="wdot wd-ok"></i>Steady voice</span>
+              <span><i class="wdot wd-pause"></i>Pause / Stumble</span>
+              <span><i class="wdot wd-err"></i>Mistake</span>
+            </div>
+          </div>
+
           <div class="legend-row">
             <span class="leg-item"><i class="swatch sw-fluent"></i>Clear</span>
             <span class="leg-item"><i class="swatch sw-hes"></i>Long Pause</span>
-            <span class="leg-item"><i class="swatch sw-sub"></i>Wrong Word</span>
+            <span class="leg-item"><i class="swatch sw-stut"></i>Stuttered</span>
+            <span class="leg-item"><i class="swatch sw-close"></i>Close Sound</span>
+            <span class="leg-item"><i class="swatch sw-sub"></i>Different Word</span>
             <span class="leg-item"><i class="swatch sw-omit"></i>Skipped</span>
             <span id="repeatChip" class="mono badge-repeat hidden">Repeated words: 0</span>
           </div>
 
           <div id="alignedWordsBox" class="aligned-words-box"></div>
 
-          <!-- Voice Coach -->
+          <!-- Voice Coach + Closed-Loop Retry -->
           <div class="coach-panel">
             <div class="coach-top">
               <div>
                 <div class="coach-kicker">Practice Coach (ElevenLabs Voice)</div>
-                <div class="muted-small" id="coachMeta">Reads back just the words you missed or paused on so you can repeat them</div>
+                <div class="muted-small" id="coachMeta">Reads back just the words you missed or stumbled on so you can repeat them</div>
               </div>
               <div class="coach-controls">
                 <label class="speed-wrap mono">
@@ -172,6 +207,16 @@
             </div>
             <p id="coachScriptText" class="coach-script"></p>
             <audio id="coachPlayer" controls class="audio-player hidden"></audio>
+
+            <div class="retry-row" id="retryActionRow">
+              <button type="button" id="retryMicBtn" class="btn btn-secondary btn-sm">
+                <span class="mic-dot dark"></span>
+                <span id="retryMicLabel">Try Just These Tricky Parts</span>
+              </button>
+              <span id="retryTimer" class="mono muted-small hidden">00:00</span>
+              <button type="button" id="saveTrickyBtn" class="btn btn-secondary btn-sm hidden">+ Save Tricky Words</button>
+            </div>
+            <div id="retryResultCard" class="retry-card hidden"></div>
           </div>
 
           <!-- Collapsible Word-by-Word Timing Breakdown -->
@@ -213,7 +258,7 @@
 
   <footer class="footer">
     <p>
-      <strong>Privacy Notice:</strong> Your voice recording is checked immediately via ElevenLabs and deleted right away—nothing is saved on our server. Classroom use with children requires teacher supervision and parent permission.
+      <strong>Privacy Notice:</strong> Your voice recording is checked immediately via ElevenLabs and deleted right away—nothing is saved on our server. Any tricky words list is stored only in your browser.
     </p>
   </footer>
 

@@ -145,7 +145,7 @@ def build_deck() -> None:
     meta = [
         ("Team Zero (Solo):", "Tutika Sandeep  |  github.com/Sandeep1108c/VaniRead  |  vaniread-1.onrender.com"),
         ("Core AI Voice Partner:", "ElevenLabs Scribe v2 (99+ langs STT) + Flash v2.5 / v3 (Native & Echo Coach TTS)"),
-        ("Validation Snapshot:", "33/33 offline pytest assertions passing  |  5 multilingual + 6 English live clips verified"),
+        ("Validation Snapshot:", "38/38 offline pytest assertions passing  |  5 multilingual + 6 English live clips verified"),
     ]
     my = 138
     for k, v in meta:
@@ -393,15 +393,15 @@ def build_deck() -> None:
     c.showPage()
 
     # --- SLIDE 9: Automated Test Verification (pytest) ---
-    _header_footer(c, 9, "9. Automated Verification & Test Suite (pytest)", "33 Passed Offline in 0.36s")
+    _header_footer(c, 9, "9. Automated Verification & Test Suite (pytest)", "38 Passed Offline in 0.43s")
     test_groups = [
-        ("tests/test_aligner.py + test_multilingual.py (21 Tests)", [
+        ("tests/test_aligner.py + multilingual + phonetics (26 Tests)", [
             "Unicode Needleman-Wunsch optimal path, exact WCPM math & omissions",
-            "Hindi Devanagari (Purna Viram pause threshold) & Telugu matra alignment",
-            "Spanish inverted punctuation, French accents/guillemets & German 'ß' casefold",
-            "Self-repetition ('big big') tagged without dropping words_correct",
-            "Silence-trimmed active duration + 3.0s floor & <5 word guard",
-            "Auto-detect language_code omission & target-language Echo Coach scripts",
+            "Prefix stutter detector ('ca-carefully', 'mon-monsoon') + Hindi phonetic folding",
+            "Root-cause classifier: Close Sound ('banyan'->'banana') vs Different Word ('along'->'across')",
+            "Hindi Devanagari (Purna Viram pause threshold), Telugu matras & ES/FR/DE scripts",
+            "Self-repetition ('big big'), silence-trimmed active WCPM & <5 word guard",
+            "Target-language Echo Coach prompts & closed-loop tricky-parts retry support",
         ]),
         ("tests/test_api_and_elevenlabs.py + Real Fixtures (12 Tests)", [
             "Proves keyterms=None is never sent by default to /v1/speech-to-text",
@@ -440,11 +440,11 @@ def build_deck() -> None:
     _draw_card(c, 488, 232, 436, 228, fill=C_CARD)
     c.setFillColor(C_INK)
     c.setFont("Helvetica-Bold", 13)
-    c.drawString(506, 432, "Shipped Multilingual + Round 2 Roadmap")
+    c.drawString(506, 432, "Shipped Beyond-Wrapper Engines & Next Steps")
     r2_items = [
-        "Shipped Live: English, Hindi, Telugu (eleven_v3), Spanish, French, German + 99-language Auto-Detect & Native Reference Pronunciation.",
-        "Cohort Triage Export: Batch CSV/JSON classroom WCPM tracking over time for DIET/school teachers.",
-        "Hyphenated Stutter Parser: Separate prefix-stutter markers ('ca-carefully') from lexical substitutions cleanly.",
+        "Shipped Live: WebAudio Voice Rhythm waveform, Phonetic/Stutter Root-Cause classifier, Closed-Loop Tricky Parts retry, and 99-lang support.",
+        "Next (DIET Pilot): Teacher cohort CSV/JSON WCPM export across classroom sessions.",
+        "Next (Audio): Real elementary classroom recordings calibrated with local school partners.",
     ]
     ry2 = 402
     for r2 in r2_items:

@@ -32,7 +32,8 @@ class FluencyConfig(BaseModel):
     min_words_for_wcpm: int = Field(default=5, ge=1)
 
 
-WordStatus = Literal["FLUENT", "HESITATED", "SUBSTITUTED", "OMITTED"]
+WordStatus = Literal["FLUENT", "HESITATED", "STUTTERED", "SUBSTITUTED", "OMITTED"]
+ErrorKind = Literal["none", "pause", "stutter", "close_sound", "different_word", "skipped"]
 
 
 class AlignedWord(BaseModel):
@@ -43,6 +44,7 @@ class AlignedWord(BaseModel):
     expected_norm: str
     boundary_before: Literal["none", "clause", "sentence"] = "none"
     status: WordStatus
+    error_kind: ErrorKind = "none"
     spoken_word: Optional[str] = None
     spoken_norm: Optional[str] = None
     start_s: Optional[float] = None
@@ -50,6 +52,7 @@ class AlignedWord(BaseModel):
     gap_before_s: Optional[float] = None
     pause_threshold_s: float
     char_similarity: float = 0.0
+    phonetic_similarity: float = 0.0
     self_repeats_before: int = 0
 
 
@@ -106,7 +109,10 @@ class EvaluationResult(BaseModel):
     words_correct: int
     fluent_count: int
     hesitated_count: int
+    stuttered_count: int = 0
     substituted_count: int
+    close_sound_count: int = 0
+    different_word_count: int = 0
     omitted_count: int
     inserted_count: int
     self_repeat_count: int
