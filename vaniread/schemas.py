@@ -65,13 +65,18 @@ class InsertedToken(BaseModel):
 
 
 class Passage(BaseModel):
-    """Curated or custom English reading passage."""
+    """Curated or custom speech-practice passage across supported languages."""
 
     id: str
     title: str
+    language: str = "en"
+    language_name: str = "English"
+    scribe_code: Optional[str] = "eng"
     grade_label: str
     word_count: int
     text: str
+    transliteration: Optional[str] = None
+    english_gloss: Optional[str] = None
 
 
 class SampleMeta(BaseModel):
@@ -81,6 +86,7 @@ class SampleMeta(BaseModel):
     label: str
     provenance: str
     passage_id: str
+    language: str = "en"
     scripted_errors: list[str]
     audio_available: bool = False
     cached_coach_available: bool = False
@@ -89,10 +95,12 @@ class SampleMeta(BaseModel):
 
 
 class EvaluationResult(BaseModel):
-    """Complete deterministic fluency evaluation response."""
+    """Complete deterministic fluency & pronunciation alignment response."""
 
     passage_id: str
     passage_title: str
+    language: str = "en"
+    detected_language: Optional[str] = None
     expected_word_count: int
     spoken_word_count: int
     words_correct: int
@@ -127,5 +135,15 @@ class CoachAudioRequest(BaseModel):
     """Payload to synthesize targeted ElevenLabs Echo-Reading Coach audio."""
 
     coach_script: str = Field(min_length=1, max_length=1500)
+    language: str = Field(default="en")
     speed: float = Field(default=0.88, ge=0.7, le=1.15)
+    voice_id: Optional[str] = None
+
+
+class ReferenceAudioRequest(BaseModel):
+    """Payload to synthesize native model pronunciation for a passage or phrase."""
+
+    text: str = Field(min_length=1, max_length=1500)
+    language: str = Field(default="en")
+    speed: float = Field(default=0.92, ge=0.7, le=1.15)
     voice_id: Optional[str] = None

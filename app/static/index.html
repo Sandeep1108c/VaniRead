@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>VaniRead — Oral Reading Fluency &amp; ElevenLabs Echo Coach</title>
+  <title>VaniRead — Multilingual Speech Practice &amp; ElevenLabs Echo Coach</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Newsreader:opsz,wght@6..72,500;6..72,600&display=swap" rel="stylesheet" />
@@ -16,11 +16,11 @@
         <span class="brand-mark">V</span>
         <div>
           <div class="brand-title">VaniRead</div>
-          <div class="brand-sub">Closed-Loop Oral Reading Fluency &amp; Echo Coach · Team Zero</div>
+          <div class="brand-sub">Multilingual Oral Fluency &amp; Language-Practice Coach · Team Zero</div>
         </div>
       </div>
       <div class="status-pills">
-        <span class="pill pill-neutral" id="domainPill">Education · Hack for Good</span>
+        <span class="pill pill-neutral" id="domainPill">Education · 99+ Languages (Scribe v2)</span>
         <span class="pill pill-accent" id="healthPill">Checking server…</span>
       </div>
     </div>
@@ -29,44 +29,59 @@
   <main class="container">
     <section class="hero-strip">
       <p>
-        <strong>How the loop works:</strong> ElevenLabs Scribe STT captures exact <code>word timestamps</code>
-        (<code>keyterms=None</code> to preserve miscues) → deterministic Needleman–Wunsch alignment computes
-        <code>WCPM</code> &amp; punctuation-aware hesitations → ElevenLabs TTS speaks targeted
-        <strong>Echo-Reading</strong> scaffolding aloud for the missed phrases only.
+        <strong>Learn &amp; practise speech in any language:</strong> Hear native pronunciation via ElevenLabs TTS →
+        speak aloud into ElevenLabs Scribe STT (exact <code>word timestamps</code>, <code>keyterms=None</code>) →
+        inspect word-by-word miscues &amp; pauses → echo back tricky phrases in your target language.
       </p>
     </section>
 
     <div class="workspace-grid">
-      <!-- Left Column: Passage & Audio Input -->
+      <!-- Left Column: Language, Passage & Audio Input -->
       <section class="card input-card">
         <div class="card-header">
-          <h2>1. Reading Passage &amp; Audio Input</h2>
+          <h2>1. Language, Passage &amp; Speech Input</h2>
           <div class="mode-tabs" role="tablist">
-            <button type="button" class="tab-btn active" id="tabCurated">Curated Tiers</button>
-            <button type="button" class="tab-btn" id="tabCustom">Custom Teacher Text</button>
+            <button type="button" class="tab-btn active" id="tabCurated">Practice Passages</button>
+            <button type="button" class="tab-btn" id="tabCustom">Custom Any Language</button>
           </div>
         </div>
 
         <div id="curatedBox">
-          <label class="field-label" for="passageSelect">Foundational Reading Passage (English)</label>
+          <div class="lang-filter-row" id="langFilterBar" aria-label="Filter passages by language"></div>
+          <label class="field-label" for="passageSelect">Target Passage</label>
           <select id="passageSelect" class="select-input"></select>
           <div id="passageDisplay" class="passage-box"></div>
+          <div id="passageHelpers" class="passage-helpers hidden">
+            <div id="passageTranslit" class="helper-line hidden"></div>
+            <div id="passageGloss" class="helper-line muted-small hidden"></div>
+          </div>
         </div>
 
         <div id="customBox" class="hidden">
-          <label class="field-label" for="customTitle">Passage Title</label>
-          <input id="customTitle" class="text-input" type="text" value="Custom Classroom Passage" />
-          <label class="field-label" for="customText" style="margin-top: 10px;">Paste Any Textbook Paragraph (NCERT / SCERT / Teacher Input)</label>
-          <textarea id="customText" class="textarea-input" rows="5" placeholder="Paste or type at least 5 words for the learner to read aloud..."></textarea>
+          <label class="field-label" for="customLanguage">Target Language</label>
+          <select id="customLanguage" class="select-input"></select>
+          <label class="field-label" for="customTitle" style="margin-top: 10px;">Practice Title</label>
+          <input id="customTitle" class="text-input" type="text" value="Custom Language Practice" />
+          <label class="field-label" for="customText" style="margin-top: 10px;">Paste Any Text (Spanish, Hindi, Telugu, French, Japanese, Arabic, etc.)</label>
+          <textarea id="customText" class="textarea-input" rows="4" placeholder="Paste at least 3–5 words in any language to hear native pronunciation and practise speaking aloud..."></textarea>
         </div>
+
+        <!-- Listen to Native Pronunciation before speaking -->
+        <div class="ref-row">
+          <button type="button" id="listenNativeBtn" class="btn btn-secondary btn-sm">
+            Listen to Native Pronunciation (ElevenLabs)
+          </button>
+          <span class="muted-small" id="refAudioMeta">Hear fluent speed before recording</span>
+        </div>
+        <audio id="refPlayer" controls class="audio-player hidden"></audio>
 
         <div class="divider"></div>
 
-        <h3>Live Capture or Upload</h3>
+        <h3>Speak or Upload Your Attempt</h3>
         <div class="capture-row">
           <button type="button" id="micBtn" class="btn btn-primary">
             <span id="micDot" class="mic-dot"></span>
-            <span id="micLabel">Record Reading (Mic)</span>
+            <span id="micLabel">Record Speech (Mic)</span>
           </button>
           <span id="micTimer" class="mono muted-text">00:00</span>
 
@@ -81,7 +96,7 @@
 
         <div class="samples-header">
           <h3>Labelled Demo Samples <span class="badge-zero-cost">0 Live Credits</span></h3>
-          <span class="muted-small">Pre-captured real ElevenLabs outputs</span>
+          <span class="muted-small">Pre-captured real ElevenLabs outputs (English)</span>
         </div>
         <div id="samplesList" class="samples-list">
           <div class="muted-small">Loading cached samples…</div>
@@ -96,9 +111,9 @@
         </div>
 
         <div id="emptyReport" class="empty-state">
-          <div class="empty-title">Select a cached sample, upload a clip, or record live</div>
+          <div class="empty-title">Choose any language, hear native audio, or test a sample</div>
           <p class="muted-text">
-            Every run executes pure Python sequence alignment over ElevenLabs word timestamps—zero LLM guesswork in your WCPM or error counts.
+            Every run executes Unicode-aware Needleman–Wunsch alignment over ElevenLabs word timestamps—zero LLM guesswork in your WCPM or pronunciation miscues.
           </p>
         </div>
 
@@ -143,7 +158,7 @@
             <div class="coach-top">
               <div>
                 <div class="coach-kicker">ElevenLabs Targeted Echo-Reading Coach</div>
-                <div class="muted-small" id="coachMeta">Synthesizes missed &amp; hesitated phrases at learner-friendly pace</div>
+                <div class="muted-small" id="coachMeta">Speaks your missed &amp; hesitated phrases back in your target language</div>
               </div>
               <div class="coach-controls">
                 <label class="speed-wrap mono">

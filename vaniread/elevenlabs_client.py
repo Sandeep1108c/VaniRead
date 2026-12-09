@@ -8,6 +8,7 @@ from typing import Any, Optional
 
 import httpx
 
+from vaniread.languages import get_language_spec
 from vaniread.schemas import AudioEvent, WordToken
 
 
@@ -147,12 +148,13 @@ class ElevenLabsClient:
         audio_bytes: bytes,
         filename: str = "reading.webm",
         content_type: str = "audio/webm",
-        language_code: str = "eng",
+        language_code: Optional[str] = "eng",
         keyterms: Optional[list[str]] = None,
     ) -> tuple[list[WordToken], list[AudioEvent], str, str, dict[str, Any]]:
         """
         Run ElevenLabs Speech-to-Text with word timestamps.
         CRITICAL: keyterms defaults to None so STT does not auto-correct learner miscues.
+        Pass language_code=None (or 'auto') to let Scribe v2 auto-detect from 99+ languages.
         Tries scribe_v2 first and falls back cleanly to scribe_v1 if needed.
         """
         self._require_key()
@@ -168,7 +170,7 @@ class ElevenLabsClient:
                     "timestamps_granularity": "word",
                     "tag_audio_events": "true",
                 }
-                if language_code:
+                if language_code and language_code.lower() != "auto":
                     data["language_code"] = language_code
                 if keyterms:
                     cleaned_terms = [kt.strip() for kt in keyterms if kt.strip()]
@@ -208,14 +210,15 @@ class ElevenLabsClient:
         text: str,
         voice_id: Optional[str] = None,
         speed: float = 0.88,
+        language: str = "en",
     ) -> tuple[bytes, str]:
         """
-        Synthesize targeted Echo-Reading Coach audio via ElevenLabs TTS.
-        Tries eleven_flash_v2_5 first, then falls back cleanly to eleven_multilingual_v2.
+        Synthesize targeted Echo-Reading Coach or Reference Pronunciation audio via ElevenLabs TTS.
+        Selects model preference order by target language (e.g. eleven_flash_v2_5 / multilingual_v2 / v3).
         """
         self._require_key()
         target_voice = (voice_id or self.default_voice_id).strip()
-        models_to_try = ["eleven_flash_v2_5", "eleven_multilingual_v2"]
+        models_to_try = list(get_language_spec(language).tts_models)
         last_err: Optional[ElevenLabsError] = None
 
         async with httpx.AsyncClient(

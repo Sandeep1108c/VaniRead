@@ -144,8 +144,8 @@ def build_deck() -> None:
     _draw_card(c, 64, 58, W - 128, 108, fill=colors.HexColor("#292524"), border=colors.HexColor("#44403C"))
     meta = [
         ("Team Zero (Solo):", "Tutika Sandeep  |  github.com/Sandeep1108c/VaniRead  |  vaniread-1.onrender.com"),
-        ("Core AI Voice Partner:", "ElevenLabs Scribe v2 (STT word timestamps) + ElevenLabs Flash v2.5 (Echo Coach TTS)"),
-        ("Validation Snapshot:", "26/26 offline pytest assertions passing  |  6 live self-recorded clips benchmarked"),
+        ("Core AI Voice Partner:", "ElevenLabs Scribe v2 (99+ langs STT) + Flash v2.5 / v3 (Native & Echo Coach TTS)"),
+        ("Validation Snapshot:", "33/33 offline pytest assertions passing  |  5 multilingual + 6 English live clips verified"),
     ]
     my = 138
     for k, v in meta:
@@ -393,24 +393,23 @@ def build_deck() -> None:
     c.showPage()
 
     # --- SLIDE 9: Automated Test Verification (pytest) ---
-    _header_footer(c, 9, "9. Automated Verification & Test Suite (pytest)", "26 Passed Offline in 0.47s")
+    _header_footer(c, 9, "9. Automated Verification & Test Suite (pytest)", "33 Passed Offline in 0.36s")
     test_groups = [
-        ("tests/test_aligner.py (14 Unit Tests)", [
-            "Needleman-Wunsch optimal path & exact WCPM math",
-            "Omissions (leading, middle, trailing words)",
-            "Similarity-weighted substitution ('thought' -> 'taught') preserves downstream alignment",
+        ("tests/test_aligner.py + test_multilingual.py (21 Tests)", [
+            "Unicode Needleman-Wunsch optimal path, exact WCPM math & omissions",
+            "Hindi Devanagari (including '।' Purna Viram pause threshold) & Telugu matra alignment",
+            "Spanish inverted punctuation, French accents/guillemets & German 'ß' casefold",
             "Self-repetition ('big big') tagged without dropping words_correct",
             "Silence-trimmed active duration + 3.0s floor & <5 word guard",
-            "Punctuation-aware pause thresholds (1.2s mid / 1.5s comma / 2.2s sentence)",
-            "Smart-quote & hyphen normalization + Echo Coach script targeting",
+            "Auto-detect language_code omission & target-language Echo Coach scripts",
         ]),
         ("tests/test_api_and_elevenlabs.py + Real Fixtures (12 Tests)", [
             "Proves keyterms=None is never sent by default to /v1/speech-to-text",
-            "Verifies automatic scribe_v2 -> scribe_v1 and flash_v2_5 -> multilingual_v2 fallbacks",
+            "Verifies scribe_v2 -> scribe_v1 and flash_v2_5 -> multilingual_v2 / v3 fallbacks",
             "Verifies QuotaGuard enforces per-IP and daily live rate limits (HTTP 429)",
-            "Verifies clean HTTP 503 JSON (zero 500 traces) when API key is unset",
-            "End-to-end API contracts for /, /api/health, /api/passages, /api/evaluate, /api/coach-audio",
+            "Verifies /api/languages, /api/passages?language=, and /api/reference-audio",
             "4 regression tests over real saved ElevenLabs scribe_v2 JSON + coach MP3 captures",
+            "Live multilingual round-trips verified: ES 100%, FR 100%, DE 100%, TE 100%, HI 90%",
         ]),
     ]
     for idx, (ghead, bullets) in enumerate(test_groups):
@@ -441,9 +440,9 @@ def build_deck() -> None:
     _draw_card(c, 488, 232, 436, 228, fill=C_CARD)
     c.setFillColor(C_INK)
     c.setFont("Helvetica-Bold", 13)
-    c.drawString(506, 432, "Round 2 Expansion Roadmap (11 Dec & Beyond)")
+    c.drawString(506, 432, "Shipped Multilingual + Round 2 Roadmap")
     r2_items = [
-        "Indic Multilingual Support: Hindi & Telugu curriculum passages with script-aware tokenization + ElevenLabs multilingual TTS.",
+        "Shipped Live: English, Hindi, Telugu (eleven_v3), Spanish, French, German + 99-language Auto-Detect & Native Reference Pronunciation.",
         "Cohort Triage Export: Batch CSV/JSON classroom WCPM tracking over time for DIET/school teachers.",
         "Hyphenated Stutter Parser: Separate prefix-stutter markers ('ca-carefully') from lexical substitutions cleanly.",
     ]

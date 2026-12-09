@@ -10,21 +10,23 @@ Built by **Team Zero** for **Hack for Good: Open Innovation Hackathon (`VYUH 11.
 
 Manual 1-on-1 Oral Reading Fluency (`WCPM`) checks require a teacher with a stopwatch and fail to scale across classrooms, while silent reading apps cannot model natural pacing aloud for learners who struggle to decode words.
 
-`VaniRead` closes that loop in three steps:
-1. **Listen (`ElevenLabs Speech-to-Text`):** Captures spoken reading audio (`scribe_v2` with automatic fallback to `scribe_v1`) with **word-level timestamps** and `keyterms=None` by default so the ASR does not auto-correct learner miscues into expected words.
-2. **Diagnose (`Deterministic Python Needleman–Wunsch Aligner`):** Aligns expected passage words (curated tiers or custom teacher-pasted curriculum paragraphs) against timestamped spoken tokens with zero LLM involvement in scoring. Computes:
+`VaniRead` closes that loop across **English, Hindi (हिन्दी), Telugu (తెలుగు), Spanish (Español), French (Français), German (Deutsch), plus Custom Text in any of ElevenLabs Scribe's `99+` languages (Auto-Detect)**:
+1. **Preview Native Pronunciation (`POST /api/reference-audio`):** Learners hear fluent target-language pronunciation via ElevenLabs TTS (`eleven_flash_v2_5`, `eleven_multilingual_v2`, and `eleven_v3` for Telugu/Tamil) with optional transliteration and English meaning helpers before speaking.
+2. **Listen (`ElevenLabs Speech-to-Text`):** Captures spoken audio (`scribe_v2` with automatic fallback to `scribe_v1`) with **word-level timestamps** and `keyterms=None` by default so the ASR does not auto-correct learner miscues into expected words (`language_code` omitted when `auto` is selected).
+3. **Diagnose (`Deterministic Unicode Needleman–Wunsch Aligner`):** Aligns expected words across Latin (with accents/`ß` casefolding), Devanagari (`।` Purna Viram), Telugu, Tamil, Arabic, and digits against timestamped spoken tokens with zero LLM involvement in scoring. Computes:
    - Silence-trimmed active duration (`max(last_word.end - first_word.start, 3.0s)`) & `WCPM` / `Fluent WCPM`
    - Exact `OMITTED`, `SUBSTITUTED` (similarity-weighted edit penalties), `HESITATED`, and `SELF_REPEAT` flags
-   - **Punctuation-aware pause thresholds** (configurable design parameters: `1.2s` mid-clause, `1.5s` comma/semicolon, `2.2s` sentence boundary `.?!`)
+   - **Punctuation-aware pause thresholds** (configurable design parameters: `1.2s` mid-clause, `1.5s` comma/clause, `2.2s` multilingual sentence boundaries `.?!।॥؟。？！`)
    - `< 5` word `INSUFFICIENT_SAMPLE` guard
-3. **Remediate (`ElevenLabs Text-to-Speech`):** Synthesizes targeted **Echo-Reading Coach** audio (`eleven_flash_v2_5`, fallback `eleven_multilingual_v2`) isolating only the learner's missed or hesitated phrases at a calm learner-friendly pace (`0.80× – 0.95×`).
+4. **Remediate (`ElevenLabs Text-to-Speech`):** Synthesizes targeted **Echo-Reading Coach** prompts spoken in the **learner's target language** (`en`, `hi`, `te`, `es`, `fr`, `de`, `pt`, `it`, `ta`, `ar`), isolating only missed or hesitated phrases at a calm learner pace (`0.80× – 0.95×`).
 
 ---
 
 ## Core ElevenLabs Features Used
 
-- **ElevenLabs Speech-to-Text (`/v1/speech-to-text`):** Uses `scribe_v2` (with `scribe_v1` fallback), `timestamps_granularity="word"`, `tag_audio_events=true`, and strict `keyterms=None` anti-bias default. Raw word-level timing telemetry is inspectable directly in the UI's collapsible **ElevenLabs Scribe Word-Timestamp Telemetry** drawer.
-- **ElevenLabs Text-to-Speech (`/v1/text-to-speech/{voice_id}`):** Uses `eleven_flash_v2_5` (with `eleven_multilingual_v2` fallback) to deliver spoken Echo-Reading drills over targeted miscue/hesitation phrases.
+- **ElevenLabs Speech-to-Text (`/v1/speech-to-text`):** Uses `scribe_v2` (with `scribe_v1` fallback), `timestamps_granularity="word"`, `tag_audio_events=true`, `language_code` auto-detect support across `99+` languages, and strict `keyterms=None` anti-bias default.
+- **ElevenLabs Text-to-Speech (`/v1/text-to-speech/{voice_id}`):** Uses `eleven_flash_v2_5` / `eleven_multilingual_v2` / `eleven_v3` (verified live for Telugu) for both **Native Reference Pronunciation** and **Target-Language Echo-Reading Coach** audio.
+- **Verified Live Multilingual Round-Trips (ElevenLabs TTS → `scribe_v2` → `align_reading`):** Spanish `100.0% (8/8)` (`eleven_flash_v2_5`), French `100.0% (10/10)` (`eleven_flash_v2_5`), German `100.0% (10/10)` (`eleven_flash_v2_5`), Hindi `90.0% (9/10)` (`eleven_flash_v2_5`), Telugu `100.0% (7/7)` (`eleven_v3`).
 - **Quota Resilience:** Cached demo samples replay pre-captured real ElevenLabs Scribe JSON + Echo-Coach MP3s at zero API credit cost, while live mic/upload endpoints enforce configurable per-IP and daily caps.
 
 ---
@@ -60,9 +62,10 @@ pytest -v
 Test coverage in `tests/`:
 - `tests/test_aligner.py` — Needleman–Wunsch alignment, omissions, phonetic substitutions, self-repetitions, silence-trimmed `WCPM`, `<5` word guard, punctuation-aware pause thresholds, smart-quote/hyphen normalization, coach script generation, and Scribe spacing filtering.
 - `tests/test_api_and_elevenlabs.py` — Verifies `keyterms=None` default, `scribe_v2 -> scribe_v1` fallback, `eleven_flash_v2_5 -> eleven_multilingual_v2` fallback, `QuotaGuard` rate/daily limits, FastAPI contract routes (`/`, `/api/health`, `/api/passages`, `/api/samples`, `/api/evaluate`, `/api/coach-audio`), and graceful `503` handling when unconfigured.
+- `tests/test_multilingual.py` — Unicode script normalization across Hindi (Devanagari + `।`), Telugu (matras), Spanish (`¿¡` + accents), French (`«»` + accents), German (`ß` casefold), auto-detect `language_code=None`, and `/api/languages` + `/api/reference-audio` contracts.
 - `tests/test_real_scribe_fixtures.py` — Offline regression tests verifying the 3 cached real `scribe_v2` + `eleven_flash_v2_5` captures (`sim-tier-a-fluent`, `sim-tier-a-hesitant-miscues`, `sim-tier-b-miscues-repeat`), audio/coach streaming endpoints, and `validation/asr_miscue_recall_report.json`.
 
-Latest offline test run (`validation/pytest_log.txt`): **`26 passed`** in under 1 second.
+Latest offline test run (`validation/pytest_log.txt`): **`33 passed`** in under 1 second.
 
 ---
 

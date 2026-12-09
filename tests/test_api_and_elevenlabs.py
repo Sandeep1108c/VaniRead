@@ -107,7 +107,8 @@ def test_health_passages_and_samples_endpoints():
         r_pass = client.get("/api/passages")
         assert r_pass.status_code == 200
         passages = r_pass.json()
-        assert len(passages) == 3
+        assert len(passages) == 8
+        assert len(client.get("/api/passages?language=en").json()) == 3
 
         r_samp = client.get("/api/samples")
         assert r_samp.status_code == 200

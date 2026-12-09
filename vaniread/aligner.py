@@ -3,7 +3,9 @@ from __future__ import annotations
 from dataclasses import dataclass
 import re
 from typing import Literal, Optional
+import unicodedata
 
+from vaniread.languages import get_language_spec
 from vaniread.schemas import (
     AlignedWord,
     AudioEvent,
@@ -33,23 +35,32 @@ _SMART_QUOTES = {
     "\u2014": "-",
 }
 
+_SENTENCE_END_CHARS = (".", "?", "!", "।", "॥", "؟", "。", "？", "！")
+_CLAUSE_END_CHARS = (",", ";", ":", "،", "、", "，")
+
 
 def normalize_word(token: str) -> str:
-    """Normalize a word token for deterministic lexical comparison."""
+    """
+    Unicode-aware lexical normalizer across Latin (incl. accents/ß), Devanagari, Telugu,
+    Tamil, Arabic, and digits. Strips punctuation & symbols while keeping base letters + matras.
+    """
     cleaned = token.strip()
     for src, dst in _SMART_QUOTES.items():
         cleaned = cleaned.replace(src, dst)
-    cleaned = cleaned.lower()
-    # Keep alphanumeric and apostrophes inside contractions (e.g. don't -> dont or kept consistent)
-    cleaned = re.sub(r"[^a-z0-9]", "", cleaned)
-    return cleaned
+    cleaned = unicodedata.normalize("NFC", cleaned).casefold()
+    kept = [
+        ch
+        for ch in cleaned
+        if unicodedata.category(ch)[0] in ("L", "M", "N")
+    ]
+    return "".join(kept)
 
 
 def _detect_trailing_boundary(raw_token: str) -> BoundaryType:
-    trimmed = raw_token.rstrip("\"'”’)]}")
-    if trimmed.endswith((".", "?", "!")):
+    trimmed = raw_token.rstrip("\"'”’»«)]}›»")
+    if trimmed.endswith(_SENTENCE_END_CHARS):
         return "sentence"
-    if trimmed.endswith((",", ";", ":")):
+    if trimmed.endswith(_CLAUSE_END_CHARS):
         return "clause"
     return "none"
 
@@ -59,12 +70,10 @@ def tokenize_expected(text: str) -> list[ExpectedToken]:
     normalized_text = text
     for src, dst in _SMART_QUOTES.items():
         normalized_text = normalized_text.replace(src, dst)
-    # Split hyphenated compounds only when surrounded by spaces or split on em/en-dash spaces
     normalized_text = re.sub(r"\s*[-]+\s+", " ", normalized_text)
     raw_parts = [p for p in re.split(r"\s+", normalized_text.strip()) if p]
     tokens: list[ExpectedToken] = []
     for part in raw_parts:
-        # Handle hyphenated words like well-known as sub-words preserving boundary on the last
         subparts = [sp for sp in part.split("-") if sp] if "-" in part else [part]
         for s_idx, sub in enumerate(subparts):
             norm = normalize_word(sub)
@@ -135,13 +144,12 @@ def build_echo_coach_script(
     expected_tokens: list[ExpectedToken],
     aligned_words: list[AlignedWord],
     insufficient_sample: bool = False,
+    language: str = "en",
 ) -> tuple[list[str], str]:
-    """Deterministically generate targeted Echo-Reading phrases and a warm coach prompt."""
+    """Deterministically generate targeted Echo-Reading phrases in the learner's target language."""
+    spec = get_language_spec(language)
     if insufficient_sample:
-        return (
-            [],
-            "Nice try starting out! Please read a full sentence aloud steadily so I can listen closely and practice with you.",
-        )
+        return ([], spec.insufficient_prompt)
 
     trouble_indices = [
         aw.index for aw in aligned_words if aw.status in ("SUBSTITUTED", "OMITTED")
@@ -150,10 +158,7 @@ def build_echo_coach_script(
 
     focus_indices = trouble_indices if trouble_indices else hesitated_indices
     if not focus_indices:
-        return (
-            [],
-            "Wonderful, steady reading! You read every word smoothly and clearly. Ready to try the next passage?",
-        )
+        return ([], spec.fluent_prompt)
 
     # Expand up to ±1 context word around top trouble spans and merge overlapping windows (max 4 phrases)
     n = len(expected_tokens)
@@ -171,19 +176,21 @@ def build_echo_coach_script(
     phrases: list[str] = []
     for lo, hi in spans[:3]:
         raw_chunk = " ".join(expected_tokens[k].raw for k in range(lo, hi + 1))
-        # Strip trailing unmatched commas for cleaner TTS phrasing
-        clean_chunk = raw_chunk.strip(" ,;:")
+        clean_chunk = raw_chunk.strip(" ,;:،、，")
         if clean_chunk:
             phrases.append(clean_chunk)
 
     joined_prompts = " ... ".join(
-        f'Listen closely and repeat after me: "{p}". ... "{p}".' for p in phrases
+        spec.coach_phrase_cue.format(phrase=p) for p in phrases
     )
-    script = (
-        f"Great effort! Let's practice {len(phrases)} tricky part"
-        f"{'s' if len(phrases) != 1 else ''} together slowly. "
-        f"{joined_prompts} You've got this!"
-    )
+    if spec.code == "en":
+        intro = (
+            f"Great effort! Let's practice {len(phrases)} tricky part"
+            f"{'s' if len(phrases) != 1 else ''} together slowly."
+        )
+        script = f"{intro} {joined_prompts} {spec.coach_outro}"
+    else:
+        script = f"{spec.coach_intro} {joined_prompts} {spec.coach_outro}"
     return phrases, script
 
 
@@ -193,20 +200,21 @@ def align_reading(
     *,
     passage_id: str = "custom",
     passage_title: str = "Custom Reading Passage",
+    language: str = "en",
+    detected_language: Optional[str] = None,
     stt_model_used: str = "unknown",
     audio_events: Optional[list[AudioEvent]] = None,
     keyterms_used: Optional[list[str]] = None,
     config: Optional[FluencyConfig] = None,
 ) -> EvaluationResult:
     """
-    Deterministic Needleman-Wunsch alignment + punctuation-aware hesitation analysis.
+    Deterministic Unicode Needleman-Wunsch alignment + punctuation-aware hesitation analysis.
     Zero LLM involvement in scoring.
     """
     cfg = config or FluencyConfig()
     exp_tokens = tokenize_expected(expected_text)
     n = len(exp_tokens)
 
-    # Filter out spoken tokens that normalize to empty (e.g. stray punctuation tokens)
     cleaned_spoken: list[tuple[WordToken, str]] = []
     for wt in spoken_words:
         norm = normalize_word(wt.word)
@@ -217,7 +225,6 @@ def align_reading(
     match_score = 2.0
     gap_penalty = -1.0
 
-    # DP tables: dp[i][j] aligns exp_tokens[:i] with cleaned_spoken[:j]
     dp = [[0.0] * (m + 1) for _ in range(n + 1)]
     back = [[""] * (m + 1) for _ in range(n + 1)]
 
@@ -242,7 +249,6 @@ def align_reading(
             cand_up = dp[i - 1][j] + gap_penalty
             cand_left = dp[i][j - 1] + gap_penalty
 
-            # Prefer DIAG on match, then LEFT/UP cleanly
             best = max(cand_diag, cand_up, cand_left)
             dp[i][j] = best
             if abs(best - cand_diag) < 1e-9:
@@ -252,7 +258,6 @@ def align_reading(
             else:
                 back[i][j] = "UP"
 
-    # Backtrack
     ops: list[tuple[str, Optional[int], Optional[int]]] = []
     i, j = n, m
     while i > 0 or j > 0:
@@ -269,8 +274,6 @@ def align_reading(
             j -= 1
     ops.reverse()
 
-    # Post-process adjacent INS + MATCH flips when identical token was put as INS first
-    # e.g., spoken="big big", expected="big" -> prefer keeping MATCH on first or second cleanly
     aligned_map: dict[int, AlignedWord] = {}
     inserted_list: list[InsertedToken] = []
     repeat_counts_before: dict[int, int] = {}
@@ -330,7 +333,6 @@ def align_reading(
             last_matched_exp_idx = e_idx
         elif kind == "INS" and s_idx is not None:
             spk_wt, spk_norm = cleaned_spoken[s_idx]
-            # Look ahead to find the next expected token index if any
             next_e_idx = None
             for _, ne, _ in ops[op_pos + 1 :]:
                 if ne is not None:
@@ -356,7 +358,6 @@ def align_reading(
                 )
             )
 
-    # Sync self_repeats_before onto aligned_words in case INS occurred after looking ahead
     aligned_words = [aligned_map[k] for k in range(n)]
     for aw in aligned_words:
         aw.self_repeats_before = repeat_counts_before.get(aw.index, aw.self_repeats_before)
@@ -393,13 +394,22 @@ def align_reading(
     accuracy_pct = round((100.0 * words_correct / n), 1) if n > 0 else 0.0
     transcript_text = " ".join(wt.word for wt, _ in cleaned_spoken)
 
+    effective_coach_lang = language
+    if language == "auto" and detected_language:
+        effective_coach_lang = get_language_spec(detected_language).code
+
     flagged_phrases, coach_script = build_echo_coach_script(
-        exp_tokens, aligned_words, insufficient_sample=insufficient_sample
+        exp_tokens,
+        aligned_words,
+        insufficient_sample=insufficient_sample,
+        language=effective_coach_lang,
     )
 
     return EvaluationResult(
         passage_id=passage_id,
         passage_title=passage_title,
+        language=language,
+        detected_language=detected_language,
         expected_word_count=n,
         spoken_word_count=m,
         words_correct=words_correct,
