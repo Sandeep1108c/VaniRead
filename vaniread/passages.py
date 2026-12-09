@@ -10,7 +10,7 @@ _RAW_PASSAGES = [
         "id": "g2-market-morning",
         "language": "en",
         "title": "Morning at the Village Market",
-        "grade_label": "English · Foundational Tier A (Early Reader)",
+        "grade_label": "English · Easy",
         "text": (
             "Maya walked down the narrow lane with her yellow basket. "
             "At the corner stall, fresh mangoes shone bright in the morning sun. "
@@ -22,7 +22,7 @@ _RAW_PASSAGES = [
         "id": "g3-banyan-river",
         "language": "en",
         "title": "The Old Banyan by the River",
-        "grade_label": "English · Foundational Tier B (Bridge Reader)",
+        "grade_label": "English · Medium",
         "text": (
             "Near the quiet bend of the river stood an ancient banyan tree. "
             "Every afternoon, children gathered beneath its cool shade to share stories and draw maps in the soft sand. "
@@ -33,7 +33,7 @@ _RAW_PASSAGES = [
         "id": "g4-library-lantern",
         "language": "en",
         "title": "The Traveling Book Cart",
-        "grade_label": "English · Foundational Tier C (Fluent Comprehension)",
+        "grade_label": "English · Challenging",
         "text": (
             "Every Tuesday evening, Uncle Kabir pushed his wooden book cart past the busy railway crossing. "
             "Though the shelves carried fewer than forty worn volumes, curious readers waited eagerly with lanterns lit. "
@@ -44,7 +44,7 @@ _RAW_PASSAGES = [
         "id": "hi-morning-tea",
         "language": "hi",
         "title": "सुबह की चाय और अखबार (Morning Chai)",
-        "grade_label": "हिन्दी (Hindi) · Everyday Practice",
+        "grade_label": "हिन्दी (Hindi) · Everyday",
         "text": (
             "सुबह की ठंडी हवा में दादाजी ने गरम चाय बनाई। "
             "मेज पर ताजे फल और एक छोटा अखबार रखा था। "
@@ -64,7 +64,7 @@ _RAW_PASSAGES = [
         "id": "te-hyderabad-rain",
         "language": "te",
         "title": "హైదరాబాద్ వర్షం (Rain in Hyderabad)",
-        "grade_label": "తెలుగు (Telugu) · Everyday Practice",
+        "grade_label": "తెలుగు (Telugu) · Everyday",
         "text": (
             "సాయంత్రం చల్లని గాలి వీచింది. ఆకాశంలో నల్లని మేఘాలు కమ్ముకున్నాయి. "
             "చిన్న పిల్లలు కాగితపు పడవలు చేసి నీటిలో వదిలారు. "
@@ -84,7 +84,7 @@ _RAW_PASSAGES = [
         "id": "es-plaza-morning",
         "language": "es",
         "title": "Mañana en la Plaza (Morning at the Plaza)",
-        "grade_label": "Español (Spanish) · A2 Learner",
+        "grade_label": "Español (Spanish) · Beginner",
         "text": (
             "Cada mañana, Lucía camina por la plaza tranquila antes de abrir su librería. "
             "¿Cuántos libros nuevos llegaron hoy en la caja azul? "
@@ -99,7 +99,7 @@ _RAW_PASSAGES = [
         "id": "fr-bakery-walk",
         "language": "fr",
         "title": "À la Boulangerie du Coin (Corner Bakery)",
-        "grade_label": "Français (French) · A2 Learner",
+        "grade_label": "Français (French) · Beginner",
         "text": (
             "Sous le soleil d'été, Paul traverse la petite rue avec son sac en toile. "
             "Il demande poliment une baguette chaude et deux croissants dorés. "
@@ -114,7 +114,7 @@ _RAW_PASSAGES = [
         "id": "de-spring-train",
         "language": "de",
         "title": "Der Zug am Morgen (Morning Train)",
-        "grade_label": "Deutsch (German) · A2 Learner",
+        "grade_label": "Deutsch (German) · Beginner",
         "text": (
             "Am frühen Morgen wartet Lukas ruhig auf den grünen Zug am Gleis drei. "
             "Er liest eine kurze Geschichte laut vor, damit seine Aussprache jeden Tag klarer wird. "

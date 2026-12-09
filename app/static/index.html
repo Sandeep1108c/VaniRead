@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>VaniRead — Multilingual Speech Practice &amp; ElevenLabs Echo Coach</title>
+  <title>VaniRead — Speech &amp; Language Practice Coach</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Newsreader:opsz,wght@6..72,500;6..72,600&display=swap" rel="stylesheet" />
@@ -16,12 +16,12 @@
         <span class="brand-mark">V</span>
         <div>
           <div class="brand-title">VaniRead</div>
-          <div class="brand-sub">Multilingual Oral Fluency &amp; Language-Practice Coach · Team Zero</div>
+          <div class="brand-sub">Speech &amp; Reading Practice Coach · Team Zero</div>
         </div>
       </div>
       <div class="status-pills">
-        <span class="pill pill-neutral" id="domainPill">Education · 99+ Languages (Scribe v2)</span>
-        <span class="pill pill-accent" id="healthPill">Checking server…</span>
+        <span class="pill pill-neutral" id="domainPill">99+ Languages · Powered by ElevenLabs</span>
+        <span class="pill pill-accent" id="healthPill">Checking connection…</span>
       </div>
     </div>
   </header>
@@ -29,9 +29,7 @@
   <main class="container">
     <section class="hero-strip">
       <p>
-        <strong>Learn &amp; practise speech in any language:</strong> Hear native pronunciation via ElevenLabs TTS →
-        speak aloud into ElevenLabs Scribe STT (exact <code>word timestamps</code>, <code>keyterms=None</code>) →
-        inspect word-by-word miscues &amp; pauses → echo back tricky phrases in your target language.
+        <strong>Practice speaking in any language:</strong> Listen to how a passage should sound, read it aloud, see which words you skipped, mispronounced, or paused on, and practice just the tricky parts with a slow voice coach.
       </p>
     </section>
 
@@ -39,16 +37,16 @@
       <!-- Left Column: Language, Passage & Audio Input -->
       <section class="card input-card">
         <div class="card-header">
-          <h2>1. Language, Passage &amp; Speech Input</h2>
+          <h2>1. Pick a Language &amp; Read Aloud</h2>
           <div class="mode-tabs" role="tablist">
-            <button type="button" class="tab-btn active" id="tabCurated">Practice Passages</button>
-            <button type="button" class="tab-btn" id="tabCustom">Custom Any Language</button>
+            <button type="button" class="tab-btn active" id="tabCurated">Ready Passages</button>
+            <button type="button" class="tab-btn" id="tabCustom">Paste Your Own Text</button>
           </div>
         </div>
 
         <div id="curatedBox">
           <div class="lang-filter-row" id="langFilterBar" aria-label="Filter passages by language"></div>
-          <label class="field-label" for="passageSelect">Target Passage</label>
+          <label class="field-label" for="passageSelect">Choose a story or sentence</label>
           <select id="passageSelect" class="select-input"></select>
           <div id="passageDisplay" class="passage-box"></div>
           <div id="passageHelpers" class="passage-helpers hidden">
@@ -58,35 +56,35 @@
         </div>
 
         <div id="customBox" class="hidden">
-          <label class="field-label" for="customLanguage">Target Language</label>
+          <label class="field-label" for="customLanguage">Language You Are Practicing</label>
           <select id="customLanguage" class="select-input"></select>
-          <label class="field-label" for="customTitle" style="margin-top: 10px;">Practice Title</label>
-          <input id="customTitle" class="text-input" type="text" value="Custom Language Practice" />
-          <label class="field-label" for="customText" style="margin-top: 10px;">Paste Any Text (Spanish, Hindi, Telugu, French, Japanese, Arabic, etc.)</label>
-          <textarea id="customText" class="textarea-input" rows="4" placeholder="Paste at least 3–5 words in any language to hear native pronunciation and practise speaking aloud..."></textarea>
+          <label class="field-label" for="customTitle" style="margin-top: 10px;">Title</label>
+          <input id="customTitle" class="text-input" type="text" value="My Practice Text" />
+          <label class="field-label" for="customText" style="margin-top: 10px;">Type or Paste Any Sentences (Spanish, Hindi, Telugu, French, Japanese, Arabic, etc.)</label>
+          <textarea id="customText" class="textarea-input" rows="4" placeholder="Paste at least a short sentence in any language to hear how it sounds and check your pronunciation..."></textarea>
         </div>
 
-        <!-- Listen to Native Pronunciation before speaking -->
+        <!-- Hear how it sounds before speaking -->
         <div class="ref-row">
           <button type="button" id="listenNativeBtn" class="btn btn-secondary btn-sm">
-            Listen to Native Pronunciation (ElevenLabs)
+            Hear How It Sounds
           </button>
-          <span class="muted-small" id="refAudioMeta">Hear fluent speed before recording</span>
+          <span class="muted-small" id="refAudioMeta">Listen to native pronunciation before recording</span>
         </div>
         <audio id="refPlayer" controls class="audio-player hidden"></audio>
 
         <div class="divider"></div>
 
-        <h3>Speak or Upload Your Attempt</h3>
+        <h3>Your Turn to Read</h3>
         <div class="capture-row">
           <button type="button" id="micBtn" class="btn btn-primary">
             <span id="micDot" class="mic-dot"></span>
-            <span id="micLabel">Record Speech (Mic)</span>
+            <span id="micLabel">Start Recording</span>
           </button>
           <span id="micTimer" class="mono muted-text">00:00</span>
 
           <label class="btn btn-secondary file-btn">
-            Upload Audio (.wav/.mp3/.webm)
+            Upload Recording
             <input type="file" id="audioUpload" accept="audio/*" hidden />
           </label>
         </div>
@@ -95,25 +93,25 @@
         <div class="divider"></div>
 
         <div class="samples-header">
-          <h3>Labelled Demo Samples <span class="badge-zero-cost">0 Live Credits</span></h3>
-          <span class="muted-small">Pre-captured real ElevenLabs outputs (English)</span>
+          <h3>Try Instant Demo Clips <span class="badge-zero-cost">Free</span></h3>
+          <span class="muted-small">Saved example recordings (no credits used)</span>
         </div>
         <div id="samplesList" class="samples-list">
-          <div class="muted-small">Loading cached samples…</div>
+          <div class="muted-small">Loading example recordings…</div>
         </div>
       </section>
 
-      <!-- Right Column: Diagnostic Report & ElevenLabs Coach -->
+      <!-- Right Column: Speech Feedback & Practice Coach -->
       <section class="card report-card">
         <div class="card-header">
-          <h2>2. Fluency Diagnostics &amp; Echo Coach</h2>
-          <span id="sttModelBadge" class="mono badge-model">Awaiting audio</span>
+          <h2>2. Your Speech Feedback &amp; Voice Coach</h2>
+          <span id="sttModelBadge" class="mono badge-model">Ready when you are</span>
         </div>
 
         <div id="emptyReport" class="empty-state">
-          <div class="empty-title">Choose any language, hear native audio, or test a sample</div>
+          <div class="empty-title">Pick a language, listen first, or try a demo clip</div>
           <p class="muted-text">
-            Every run executes Unicode-aware Needleman–Wunsch alignment over ElevenLabs word timestamps—zero LLM guesswork in your WCPM or pronunciation miscues.
+            We compare your spoken words one-by-one against the text so you get honest feedback on skipped words, mispronounced words, and long pauses.
           </p>
         </div>
 
@@ -122,76 +120,76 @@
 
           <div class="kpi-grid">
             <div class="kpi-box">
-              <div class="kpi-label">WCPM</div>
+              <div class="kpi-label">Speed (Words/Min)</div>
               <div class="kpi-val" id="kpiWcpm">—</div>
-              <div class="kpi-sub" id="kpiFluentWcpm">Fluent: —</div>
+              <div class="kpi-sub" id="kpiFluentWcpm">Smooth pace: —</div>
             </div>
             <div class="kpi-box">
-              <div class="kpi-label">Accuracy</div>
+              <div class="kpi-label">Words Right</div>
               <div class="kpi-val" id="kpiAccuracy">—</div>
               <div class="kpi-sub" id="kpiWordsCorrect">— / — words</div>
             </div>
             <div class="kpi-box">
-              <div class="kpi-label">Miscues</div>
+              <div class="kpi-label">Mistakes</div>
               <div class="kpi-val" id="kpiMiscues">—</div>
-              <div class="kpi-sub" id="kpiMiscueSplit">Sub: — · Omit: —</div>
+              <div class="kpi-sub" id="kpiMiscueSplit">Wrong: — · Skipped: —</div>
             </div>
             <div class="kpi-box">
-              <div class="kpi-label">Hesitations</div>
+              <div class="kpi-label">Long Pauses</div>
               <div class="kpi-val" id="kpiHesitations">—</div>
-              <div class="kpi-sub" id="kpiDuration">Active: —s</div>
+              <div class="kpi-sub" id="kpiDuration">Time: —s</div>
             </div>
           </div>
 
           <div class="legend-row">
-            <span class="leg-item"><i class="swatch sw-fluent"></i>Fluent</span>
-            <span class="leg-item"><i class="swatch sw-hes"></i>Hesitated (pause ≥ threshold)</span>
-            <span class="leg-item"><i class="swatch sw-sub"></i>Substituted</span>
-            <span class="leg-item"><i class="swatch sw-omit"></i>Omitted</span>
-            <span id="repeatChip" class="mono badge-repeat hidden">Self-repeats: 0</span>
+            <span class="leg-item"><i class="swatch sw-fluent"></i>Clear</span>
+            <span class="leg-item"><i class="swatch sw-hes"></i>Long Pause</span>
+            <span class="leg-item"><i class="swatch sw-sub"></i>Wrong Word</span>
+            <span class="leg-item"><i class="swatch sw-omit"></i>Skipped</span>
+            <span id="repeatChip" class="mono badge-repeat hidden">Repeated words: 0</span>
           </div>
 
           <div id="alignedWordsBox" class="aligned-words-box"></div>
 
-          <!-- ElevenLabs Targeted Echo-Reading Coach -->
+          <!-- Voice Coach -->
           <div class="coach-panel">
             <div class="coach-top">
               <div>
-                <div class="coach-kicker">ElevenLabs Targeted Echo-Reading Coach</div>
-                <div class="muted-small" id="coachMeta">Speaks your missed &amp; hesitated phrases back in your target language</div>
+                <div class="coach-kicker">Practice Coach (ElevenLabs Voice)</div>
+                <div class="muted-small" id="coachMeta">Reads back just the words you missed or paused on so you can repeat them</div>
               </div>
               <div class="coach-controls">
                 <label class="speed-wrap mono">
-                  <span>Speed</span>
+                  <span>Pace</span>
                   <select id="coachSpeed" class="mini-select">
-                    <option value="0.80">0.80×</option>
-                    <option value="0.88" selected>0.88×</option>
-                    <option value="0.95">0.95×</option>
+                    <option value="0.80">Slow (0.80×)</option>
+                    <option value="0.88" selected>Calm (0.88×)</option>
+                    <option value="0.95">Natural (0.95×)</option>
                   </select>
                 </label>
-                <button type="button" id="playCoachBtn" class="btn btn-primary btn-sm">Generate &amp; Play Coach</button>
+                <button type="button" id="playCoachBtn" class="btn btn-primary btn-sm">Play Practice Coach</button>
               </div>
             </div>
             <p id="coachScriptText" class="coach-script"></p>
             <audio id="coachPlayer" controls class="audio-player hidden"></audio>
           </div>
 
-          <!-- Collapsible ElevenLabs Scribe Word-Timestamp Telemetry -->
+          <!-- Collapsible Word-by-Word Timing Breakdown -->
           <details class="telemetry-details">
             <summary>
-              <span>ElevenLabs Scribe Word-Timestamp Telemetry</span>
-              <span class="mono muted-small" id="telemetrySummary">keyterms=None (anti-bias)</span>
+              <span>Word-by-Word Timing Breakdown</span>
+              <span class="mono muted-small" id="telemetrySummary">Exact listening check (no word hints)</span>
             </summary>
             <div class="telemetry-table-wrap">
               <table class="telemetry-table">
                 <thead>
                   <tr>
                     <th>#</th>
-                    <th>Expected</th>
-                    <th>Spoken (Scribe)</th>
-                    <th>Start → End (s)</th>
-                    <th>Gap / Thresh (s)</th>
-                    <th>Status</th>
+                    <th>Text Word</th>
+                    <th>What You Said</th>
+                    <th>Time (s)</th>
+                    <th>Pause / Limit (s)</th>
+                    <th>Result</th>
                   </tr>
                 </thead>
                 <tbody id="telemetryBody"></tbody>
@@ -205,17 +203,17 @@
     <section class="card recall-card" id="recallSection">
       <div class="recall-inner">
         <div>
-          <strong>Validation &amp; Measured Scribe Miscue Recall</strong>
-          <div id="recallSummary" class="muted-small">Loading measured validation summary…</div>
+          <strong>Accuracy Test Summary (Author Recordings)</strong>
+          <div id="recallSummary" class="muted-small">Loading test summary…</div>
         </div>
-        <div class="mono muted-small">Config thresholds (design params): 1.2s mid · 1.5s clause · 2.2s sentence</div>
+        <div class="mono muted-small">Pause limits: 1.2s mid-sentence · 1.5s comma · 2.2s end of sentence</div>
       </div>
     </section>
   </main>
 
   <footer class="footer">
     <p>
-      <strong>Privacy &amp; DPDP Notice:</strong> Audio is processed in memory via ElevenLabs and discarded immediately—no voice recordings are stored on the server. Classroom screening requires teacher supervision and parental consent.
+      <strong>Privacy Notice:</strong> Your voice recording is checked immediately via ElevenLabs and deleted right away—nothing is saved on our server. Classroom use with children requires teacher supervision and parent permission.
     </p>
   </footer>
 

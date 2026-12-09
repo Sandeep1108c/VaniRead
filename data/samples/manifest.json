@@ -1,11 +1,11 @@
 [
   {
     "id": "sim-tier-a-fluent",
-    "label": "Tier A \u2014 Adult-Simulated Fluent Read (Baseline)",
-    "provenance": "Adult-simulated fluent baseline recording (recorded by author).",
+    "label": "Easy Passage — Smooth Reading Example",
+    "provenance": "Recorded by the author cleanly with zero mistakes (for baseline comparison).",
     "passage_id": "g2-market-morning",
     "scripted_errors": [
-      "None \u2014 clean fluent baseline for WCPM calibration."
+      "No planned mistakes — clean steady reading."
     ],
     "audio_file": "sim-tier-a-fluent.webm",
     "stt_json_file": "sim-tier-a-fluent_stt.json",
@@ -15,13 +15,13 @@
   },
   {
     "id": "sim-tier-a-hesitant-miscues",
-    "label": "Tier A \u2014 Adult-Simulated Hesitant & Miscue Read",
-    "provenance": "Adult-simulated scripted diagnostic sample (recorded by author).",
+    "label": "Easy Passage — Example with Pauses & Mistakes",
+    "provenance": "Recorded by the author with planned mistakes so you can test the feedback.",
     "passage_id": "g2-market-morning",
     "scripted_errors": [
-      "Inserted ~2s mid-clause pause before 'carefully'",
-      "Omitted 'three' before 'coins'",
-      "Substituted 'fruits' -> 'flutes'"
+      "Paused ~2s before saying 'carefully'",
+      "Skipped the word 'three'",
+      "Said 'flutes' instead of 'fruits'"
     ],
     "audio_file": "sim-tier-a-hesitant-miscues.webm",
     "stt_json_file": "sim-tier-a-hesitant-miscues_stt.json",
@@ -31,14 +31,14 @@
   },
   {
     "id": "sim-tier-b-miscues-repeat",
-    "label": "Tier B \u2014 Adult-Simulated Repetition, Substitution & Pause",
-    "provenance": "Adult-simulated scripted diagnostic sample (recorded by author).",
+    "label": "Medium Passage — Example with Repeat & Wrong Word",
+    "provenance": "Recorded by the author with planned mistakes so you can test the feedback.",
     "passage_id": "g3-banyan-river",
     "scripted_errors": [
-      "Self-repeated 'quiet quiet' (should not lower words correct)",
-      "Substituted 'banyan' -> 'banana'",
-      "Omitted 'cool' before 'shade'",
-      "Inserted ~2s mid-clause pause before 'monsoon'"
+      "Repeated 'quiet quiet' twice",
+      "Said 'banana' instead of 'banyan'",
+      "Skipped the word 'cool'",
+      "Paused ~2s before saying 'monsoon'"
     ],
     "audio_file": "sim-tier-b-miscues-repeat.webm",
     "stt_json_file": "sim-tier-b-miscues-repeat_stt.json",
