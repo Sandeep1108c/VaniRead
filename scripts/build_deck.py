@@ -397,7 +397,7 @@ def build_deck() -> None:
     test_groups = [
         ("tests/test_aligner.py + test_multilingual.py (21 Tests)", [
             "Unicode Needleman-Wunsch optimal path, exact WCPM math & omissions",
-            "Hindi Devanagari (including '।' Purna Viram pause threshold) & Telugu matra alignment",
+            "Hindi Devanagari (Purna Viram pause threshold) & Telugu matra alignment",
             "Spanish inverted punctuation, French accents/guillemets & German 'ß' casefold",
             "Self-repetition ('big big') tagged without dropping words_correct",
             "Silence-trimmed active duration + 3.0s floor & <5 word guard",
